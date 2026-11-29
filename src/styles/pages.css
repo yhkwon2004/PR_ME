@@ -969,7 +969,7 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
 .d-links {
   padding: 4vh 0 2vh;
 }
-/* 이 프로젝트를 다룬 공식 보도 */
+/* 이 프로젝트를 다룬 보도: 소식마다 한 덩어리 — 대표 기사 카드, 같은 소식을 여러 매체가 실었으면 옆(좁은 화면은 아래)에 매체마다 한 줄 */
 .d-press {
   padding: 6vh 0 2vh;
 }
@@ -977,7 +977,7 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
   margin-left: 6px;
   color: var(--cc, var(--cyan));
 }
-.d-press ul {
+.dp-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 12px;
@@ -985,7 +985,7 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
   margin: 0 auto;
   padding: 0 var(--pad);
 }
-.d-press a {
+.dp-lead {
   display: grid;
   grid-template-columns: 96px 1fr auto;
   align-items: center;
@@ -996,7 +996,7 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
   background: rgba(255, 255, 255, 0.02);
   transition: border-color 0.3s, background 0.3s;
 }
-.d-press a:hover {
+.dp-lead:hover {
   border-color: var(--cc, var(--cyan));
   background: rgba(255, 255, 255, 0.05);
 }
@@ -1039,6 +1039,88 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
 .d-press i {
   font-style: normal;
   color: var(--cc, var(--cyan));
+}
+/* 여러 매체가 실은 소식: 한 줄을 다 쓰고 — 왼쪽 대표 기사, 오른쪽 실린 곳(매체 · 그 기사의 제목 · 날짜) */
+.dp-story.is-many {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  align-items: start;
+  gap: 10px 22px;
+}
+/* 묶음의 대표 기사는 세로 카드로 — 사진을 크게, 아래에 매체 · 날짜 · 제목 */
+.dp-story.is-many .dp-lead {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 10px 14px 14px 10px;
+}
+.dp-story.is-many .dp-img {
+  grid-column: 1 / -1;
+  aspect-ratio: 16 / 9;
+}
+.dp-story.is-many .dp-t {
+  padding-left: 4px;
+}
+.dp-story.is-many .dp-t b {
+  font-size: 15px;
+}
+.dp-outlets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line-2);
+}
+.dp-outlets a {
+  display: grid;
+  grid-template-columns: 7.2em minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 9px 4px;
+  border-bottom: 1px dashed var(--line);
+  transition: background 0.3s;
+}
+.dp-outlets a:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.dp-outlets a:hover .dp-h {
+  color: var(--fg);
+}
+.dp-pub {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fg);
+  word-break: keep-all;
+}
+.dp-h {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--fg-2);
+  word-break: keep-all;
+  transition: color 0.3s;
+}
+.dp-outlets time {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dp-lead:focus-visible,
+.dp-outlets a:focus-visible {
+  outline: 2px solid var(--cc, var(--cyan));
+  outline-offset: 2px;
+}
+/* 좁은 화면: 대표 기사 아래에 실린 곳 — 한 줄에 매체 · 날짜, 다음 줄에 그 기사의 제목 */
+@media (max-width: 760px) {
+  .dp-story.is-many {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dp-outlets a {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .dp-h {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 .d-links ul {
   display: flex;
@@ -2025,13 +2107,19 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
   --row: 304px;
 }
 
-/* 보도: 카드 묶음을 가운데로, 네 장이면 2 × 2 */
-.d-press ul {
+/* 보도: 카드 묶음을 가운데로, 한 매체만 실은 소식 네 장이면 2 × 2 */
+.dp-list {
   grid-template-columns: repeat(auto-fit, minmax(300px, 340px));
   justify-content: center;
 }
+/* 여러 매체가 실은 소식이 있으면 그 줄은 열 폭 전체(대표 기사 + 실린 곳) */
+.dp-list:has(> .is-many) {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  max-width: 1100px;
+  row-gap: 28px;
+}
 @media (min-width: 900px) {
-  .d-press ul:has(> li:nth-child(4):last-child) {
+  .dp-list:not(:has(> .is-many)):has(> li:nth-child(4):last-child) {
     grid-template-columns: repeat(2, minmax(300px, 400px));
   }
 }

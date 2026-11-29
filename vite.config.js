@@ -41,7 +41,7 @@ function withMeta(html, { path, title, desc, image, type = 'website' }) {
   }, html);
 }
 
-// 링크 미리보기 · 검색: 주소마다(프로필 · 아카이브 · 프로젝트 41개) 제목 · 설명 · 대표 이미지를 담은 HTML을 미리 쓴다.
+// 링크 미리보기 · 검색: 주소마다(프로필 · 아카이브 · 용어집 · 프로젝트) 제목 · 설명 · 대표 이미지를 담은 HTML을 미리 쓴다.
 // 앱은 어느 주소로 들어와도 같다(같은 스크립트) — 카카오톡 · 링크드인처럼 스크립트를 돌리지 않는 미리보기만 이 머리말을 읽는다.
 // 함께 sitemap.xml · robots.txt를 쓴다. 미리보기 이미지는 scripts/og_cards.py가 public/og/에 만든다
 function pageMeta() {
@@ -54,6 +54,19 @@ function pageMeta() {
       build = c.command === 'build';
     },
     transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%SITE%', SITE) },
+    // 용어집 색인(glossary-index.json — 탭의 수 · 기술 노트 끝의 용어 칩)이 본문(glossary.json)과 맞는지 — 용어를 고친 뒤
+    // node scripts/glossary.mjs를 잊으면 알린다(빌드는 계속)
+    buildStart() {
+      if (!build || !existsSync(resolve(ROOT, 'src/data/glossary.json'))) return;
+      const g = readJson('src/data/glossary.json');
+      const ix = readJson('src/data/glossary-index.json');
+      const stale =
+        ix.count !== g.length ||
+        g.some((e) => !(e.id in ix.labels)) ||
+        g.some((e) => e.uses.some((u) => !(ix.projects[u.project] || []).includes(e.id))) ||
+        Object.values(ix.projects).flat().some((id) => !g.some((e) => e.id === id));
+      if (stale) this.warn('src/data/glossary-index.json이 glossary.json과 맞지 않습니다 — node scripts/glossary.mjs 를 실행하세요');
+    },
     closeBundle() {
       if (!build) return;
       const base = readFileSync(resolve(outDir, 'index.html'), 'utf8');
@@ -62,6 +75,7 @@ function pageMeta() {
       const press = readJson('src/data/press.json');
       const briefs = existsSync(resolve(ROOT, 'src/data/briefs.json')) ? readJson('src/data/briefs.json') : {};
       const skills = (readFileSync(resolve(ROOT, 'src/data/skills.js'), 'utf8').match(/^\s*\{ d: '/gm) || []).length;
+      const glossary = existsSync(resolve(ROOT, 'src/data/glossary.json')) ? readJson('src/data/glossary.json') : [];
       const grand = awards.filter((a) => a.grade.includes('대상')).length;
       const og = (name) => (existsSync(resolve(ROOT, 'public/og', `${name}.jpg`)) ? `/og/${name}.jpg` : '/og.jpg');
       const pages = [
@@ -96,6 +110,16 @@ function pageMeta() {
           desc: `기술 ${skills}개 — 숙련도 점수 대신, 그 기술을 쓴 프로젝트와 수상으로 근거를 셉니다.`,
           image: og('skills'),
         },
+        ...(glossary.length
+          ? [
+              {
+                path: '/glossary',
+                title: `용어집 ${glossary.length} — ${NAME}`,
+                desc: `프로젝트 기록에 나오는 전공 용어 ${glossary.length}개 — 원리부터 번호 붙은 수식 ${glossary.reduce((n, e) => n + e.formulas.length, 0)}개 · 계산 예시 · 이 포트폴리오에서 쓰인 곳 · 참고 문헌까지(AI · 로봇 · 시스템).`,
+                image: og('glossary'),
+              },
+            ]
+          : []),
         ...projects.map((p) => ({
           path: `/works/${p.id}`,
           title: `${p.title} — ${NAME}`,

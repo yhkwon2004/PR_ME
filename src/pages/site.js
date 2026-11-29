@@ -3,16 +3,21 @@ import { projects, byId, CATEGORIES, categoryOf, FEATURED, ALIAS } from '../data
 import { profile, PILLARS } from '../content.js';
 import { ORGS, WALL, ORG_INDEX, orgsOf, awardOrgs } from '../data/orgs.js';
 import { AWARDS, awardsOf, bestOf, TIER_KEY } from '../data/awards.js';
-import { HISTORY, HISTORY_YEARS } from '../data/history.js';
-import { PRESS, pressOf } from '../data/press.js';
+import { HISTORY, HISTORY_YEARS, historyItem } from '../data/history.js';
+import { PRESS, STORIES, OUTLETS, storiesOf } from '../data/press.js';
 import { DOMAIN_SKILLS, SKILLS, CERTS, SKILL_COUNT } from '../data/skills.js';
 import { algoBox, eqsHtml, codePanel, runPanel, numbered, ALGO_NOTE } from '../ui/algo.js';
 import { algoCount, algosReady, loadAlgos, algosOf } from '../data/algos.js';
+import { GLOSSARY_COUNT, termsOf, glossaryReady, glossaryData, loadGlossary } from '../data/glossary.js';
 import { onResize } from '../core/schedule.js';
 import { overlaySettled } from '../ui/overlay.js';
 // 발표 슬라이드(slides.js + slides.css)는 그 주소에 들어설 때 받는다 — 필름 첫 화면의 짐을 늘리지 않게(apply가 기다린다)
 let slidesMod = null;
 const loadSlides = () => (slidesMod ? Promise.resolve(slidesMod) : import('./slides.js').then((m) => (slidesMod = m)));
+// 용어집(/glossary): 화면 모듈(glossary.js · glossary.css)과 본문 데이터(glossary.json)는 그 주소에 들어설 때만 받는다
+let glMod = null;
+const loadGlossaryPage = () => (glMod ? Promise.resolve(glMod) : import('./glossary.js').then((m) => (glMod = m)));
+const warmGlossary = () => Promise.all([loadGlossaryPage(), loadGlossary()]);
 
 export const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const pad = (n) => String(n).padStart(2, '0');
@@ -52,11 +57,11 @@ export const koCls = (s = '') => (/[가-힣]/.test(s) ? ' is-ko' : '');
 // 대문자 낱말 둘로 된 이름(INFU RETRO)은 그 사이에서 줄이 바뀌지 않게
 export const caps = (h = '') => h.replace(/\b([A-Z]{2,}) ([A-Z]{2,})\b/g, '$1&nbsp;$2');
 // 페이지 머리줄: 영문 꼬리표는 고정폭(넓은 자간), 한국어는 본문 글꼴로(clarity.css) — 넓은 자간 고정폭 한국어는 글자가 낱낱이 흩어져 보인다
-const kicker = (text) => {
+export const kicker = (text) => {
   const [en, ...ko] = String(text).split(' — ');
   return `<p class="pg-kicker">${esc(en)}${ko.length ? `&nbsp;— <span class="pk-ko">${sep(ko.join(' — '))}</span>` : ''}</p>`;
 };
-// 주소의 # — 잘못 인코딩된 #(%ZZ 같은)는 그대로 쓴다(덱 · 페이지가 멈추지 않게)
+// 주소의 # — 잘못 인코딩된 #(%ZZ 같은)는 그대로 쓴다(덱 · 페이지가 멈추지 않게). 첫 글자(# · /)는 떼고 푼다
 const hashOf = (h) => {
   try {
     return decodeURIComponent(h.slice(1));
@@ -69,7 +74,7 @@ const isExternal = (url) => /^https?:\/\//.test(url) || url.startsWith('mailto:'
 // 한 줄 알림(복사 · 공유 결과) — 화면 아래 가운데에 잠깐
 let flashEl = null;
 let flashT = 0;
-function flash(text) {
+export function flash(text) {
   if (!flashEl) {
     flashEl = document.createElement('p');
     flashEl.className = 'pg-flash';
@@ -81,7 +86,7 @@ function flash(text) {
   clearTimeout(flashT);
   flashT = setTimeout(() => flashEl.classList.remove('is-on'), 2400);
 }
-async function copyText(v) {
+export async function copyText(v) {
   try {
     await navigator.clipboard.writeText(v);
     return true;
@@ -356,48 +361,67 @@ export function deckAllInfo({ href, title, line, cta, ghost, close = false }) {
   </div>`;
 }
 
-// 보도 날짜(인터뷰처럼 날짜를 모르면 빈칸)
+// 보도 날짜(날짜를 모르면 빈칸)
 const pressDate = (a) => (a.date ? a.date.replace(/-/g, '.') : '');
-const relKey = (a) => (a.relation === '관련 보도' ? 'related' : 'direct');
-// 인터뷰의 첫 질문과 답(기사에서 옮겨 적은 것만 — 없으면 요약)
-const firstQA = (a) => (a.qa?.length ? a.qa[0] : null);
+// 인터뷰의 첫 질문과 답(기사에서 옮겨 적은 것만 — 없으면 매체 줄)
+const firstQA = (s) => (s.qa?.length ? s.qa[0] : null);
+// 이 소식을 실은 매체 수 — 카드 · 설명 줄의 작은 칩(인터뷰는 '인터뷰')
+const storyChip = (s) => (s.interview ? '인터뷰' : s.outlets > 1 ? `매체 ${s.outlets}곳` : '');
+// 같은 소식을 실은 기사들: 매체마다 한 칸(매체 이름 — 소식의 날짜와 다른 날 실렸으면 그 날짜도) — 누르면 그 매체의 기사 원문(새 창),
+// 읽기 프로그램에는 그 기사의 제목 · 날짜까지
+export function outletLinks(s, { cls = 'di-outlets', date = true } = {}) {
+  return `<ul class="${cls}" aria-label="${esc(`이 소식을 실은 곳 ${s.items.length}건`)}">${s.items
+    .map(
+      (a) =>
+        `<li><a href="${esc(a.url)}" target="_blank" rel="noopener" title="${esc(a.headline)}" aria-label="${esc(`${a.publisher} — ${a.headline}${a.date ? `, ${pressDate(a)}` : ''} (새 창)`)}"><b>${esc(a.publisher)}</b>${
+          date && a.date && a.date !== s.date ? `<time datetime="${esc(a.date)}">${esc(a.date.slice(5).replace('-', '.'))}</time>` : ''
+        }</a></li>`
+    )
+    .join('')}</ul>`;
+}
 
-// 필름 '보도' 장면의 카드: 신문에서 오려 낸 기사처럼 — 제호 · 날짜, 사진, 제목
-// 인터뷰는 사진 대신 짙은 잉크 칸에 큰 따옴표와 이름 — 질문과 답이 있으면 첫 질문을 싣는다
-export function pressCard(a, k) {
-  const cat = a.project?.category || 'product';
-  const qa = firstQA(a);
-  const visual = a.interview
+// 필름 '보도' 장면의 카드: 소식 하나에 한 장 — 신문에서 오려 낸 기사처럼 제호(대표 기사의 매체) · 날짜, 사진, 기사 제목,
+// 아래에 이 소식을 실은 매체 수. 인터뷰는 사진 대신 짙은 잉크 칸에 큰 따옴표와 이름 — 질문과 답이 있으면 첫 질문을 싣는다
+export function pressCard(s, k) {
+  const a = s.lead;
+  const cat = s.project?.category || 'product';
+  const qa = firstQA(s);
+  const chip = storyChip(s);
+  const visual = s.interview
     ? `<span class="pc-iv"><i class="pc-quote" aria-hidden="true">“</i>${
         qa ? `<span class="pc-iv-q">Q. ${esc(qa.q)}</span>` : `<small>INTERVIEW</small><b>${esc(profile.name)}</b><span>${esc(profile.en)}</span>`
       }</span>`
-    : a.image
-      ? `<span class="pc-photo"><img src="${esc(a.image.thumb)}" srcset="${esc(a.image.thumb)} 720w, ${esc(a.image.src)} ${a.image.w}w" sizes="${coverSizes(a.image, 1.34, 0.86)}" alt="${esc(a.image.alt)}" loading="lazy" decoding="async" /></span>`
+    : s.image
+      ? `<span class="pc-photo"><img src="${esc(s.image.thumb)}" srcset="${esc(s.image.thumb)} 720w, ${esc(s.image.src)} ${s.image.w}w" sizes="${coverSizes(s.image, 1.34, 0.86)}" alt="${esc(s.image.alt)}" loading="lazy" decoding="async" /></span>`
       : // 기사 사진을 받아 두지 못한 보도: 사진 칸에 기사 제목을 활자로(끝 낱말 '수상'이 홀로 줄에 남지 않게 tieEnd)
-        `<span class="pc-iv is-text"><small>NEWS${a.date ? ` · ${esc(a.date.replace(/-/g, '.'))}` : ''}</small><b>${tieEnd(a.title)}</b></span>`;
-  const label = a.interview ? `${a.publisher} 인터뷰 — ${a.title} (새 창)` : `${a.publisher} 보도 — ${a.title} (새 창)`;
-  return `<a class="r-card p-card${a.interview ? ' is-interview' : ''}" href="${esc(a.url)}" target="_blank" rel="noopener" data-cat="${esc(cat)}" data-rel="${relKey(a)}" aria-label="${esc(label)}">
+        `<span class="pc-iv is-text"><small>NEWS${s.date ? ` · ${esc(pressDate(s))}` : ''}</small><b>${tieEnd(s.headline)}</b></span>`;
+  const more = s.outlets > 1 ? ` · 이 소식을 실은 매체 ${s.outlets}곳` : '';
+  const label = `${a.publisher} ${s.interview ? '인터뷰' : '보도'} — ${s.headline} (새 창)${more}`;
+  return `<a class="r-card p-card${s.interview ? ' is-interview' : ''}${s.outlets > 1 ? ' is-many' : ''}" href="${esc(a.url)}" target="_blank" rel="noopener" data-cat="${esc(cat)}" aria-label="${esc(label)}">
     <figure class="card-media">
-      <span class="pc-mast"><b>${esc(a.publisher)}</b><span>${a.interview ? 'INTERVIEW' : 'NEWS'}</span></span>
+      <span class="pc-mast"><b>${esc(a.publisher)}</b><span>${s.interview ? 'INTERVIEW' : 'NEWS'}</span></span>
       <span class="pc-rule" aria-hidden="true"></span>
       ${visual}
       <figcaption class="pc-cap">
-        <span class="card-meta">${[pressDate(a) || (a.interview ? '<span class="is-ko">학보 인터뷰</span>' : ''), pad(k + 1)].filter(Boolean).join(' · ')}</span>
-        <h3 class="pc-title">${esc(a.title)}</h3>
-        <span class="pc-foot"><em>${esc(a.relation)}</em><i aria-hidden="true">${a.interview ? '인터뷰 원문 ↗' : '기사 원문 ↗'}</i></span>
+        <span class="card-meta">${[pressDate(s), pad(k + 1)].filter(Boolean).join(' · ')}</span>
+        <h3 class="pc-title">${esc(s.headline)}</h3>
+        <span class="pc-foot">${chip ? `<em>${esc(chip)}</em>` : ''}<i aria-hidden="true">${s.interview ? '인터뷰 원문 ↗' : '기사 원문 ↗'}</i></span>
       </figcaption>
       <span class="card-glare" aria-hidden="true"></span>
     </figure>
   </a>`;
 }
-export function deckPressInfo(a) {
-  const p = a.project;
-  const qa = firstQA(a);
-  return `<div class="di di-press${a.interview ? ' di-interview' : ''}">
-    <p class="di-meta"><span class="di-cat${koCls(a.publisher)}">${esc(a.publisher)}</span>${pressDate(a) ? `<span>${esc(pressDate(a))}</span>` : ''}<span class="di-rel" data-rel="${relKey(a)}">${esc(a.relation)}</span></p>
-    <h3 class="di-title">${esc(a.title)}</h3>
-    ${qa ? `<p class="di-line di-qa"><b>Q. ${esc(qa.q)}</b> ${esc(qa.a)}</p>` : `<p class="di-line">${esc(a.summary)}</p>`}
-    <p class="di-actions"><a class="di-open" href="${esc(a.url)}" target="_blank" rel="noopener">${a.interview ? '인터뷰 원문 보기' : '기사 원문 보기'} <span aria-hidden="true">↗</span></a>${p ? `<a class="di-ghost" href="${p.path}" data-link>${sep(p.title)} →</a>` : ''}</p>
+// 덱 아래 설명: 대표 매체 · 날짜 · 매체 수, 기사 제목, 이 소식을 실은 곳(매체마다 원문 링크), 원문 · 프로젝트 단추
+export function deckPressInfo(s) {
+  const a = s.lead;
+  const p = s.project;
+  const qa = firstQA(s);
+  const chip = storyChip(s);
+  return `<div class="di di-press${s.interview ? ' di-interview' : ''}">
+    <p class="di-meta"><span class="di-cat${koCls(a.publisher)}">${esc(a.publisher)}</span>${pressDate(s) ? `<span>${esc(pressDate(s))}</span>` : ''}${chip ? `<span class="di-rel">${esc(chip)}</span>` : ''}</p>
+    <h3 class="di-title">${esc(s.headline)}</h3>
+    ${qa ? `<p class="di-line di-qa"><b>Q. ${esc(qa.q)}</b> ${esc(qa.a)}</p>` : outletLinks(s)}
+    <p class="di-actions"><a class="di-open" href="${esc(a.url)}" target="_blank" rel="noopener">${s.interview ? '인터뷰 원문 보기' : '기사 원문 보기'} <span aria-hidden="true">↗</span></a>${p ? `<a class="di-ghost" href="${p.path}" data-link>${sep(p.title)} →</a>` : ''}</p>
   </div>`;
 }
 
@@ -421,12 +445,13 @@ export function awardCard(a) {
   </a>`;
 }
 
-const tabs = (on) => `<nav class="pg-tabs" aria-label="보기 전환">
+export const tabs = (on) => `<nav class="pg-tabs" aria-label="보기 전환">
     <a href="/about" data-link class="${on === 'about' ? 'is-on' : ''}"${on === 'about' ? ' aria-current="page"' : ''}>프로필</a>
     <a href="/resume" data-link class="${on === 'resume' ? 'is-on' : ''}"${on === 'resume' ? ' aria-current="page"' : ''}>이력서</a>
     <a href="/works" data-link class="${on === 'works' ? 'is-on' : ''}"${on === 'works' ? ' aria-current="page"' : ''}>프로젝트<sup>${projects.length}</sup></a>
     <a href="/awards" data-link class="${on === 'awards' ? 'is-on' : ''}"${on === 'awards' ? ' aria-current="page"' : ''}>수상<sup>${AWARDS.length}</sup></a>
     <a href="/skills" data-link class="${on === 'skills' ? 'is-on' : ''}"${on === 'skills' ? ' aria-current="page"' : ''}>스킬<sup>${SKILL_COUNT}</sup></a>
+    <a href="/glossary" data-link class="${on === 'glossary' ? 'is-on' : ''}"${on === 'glossary' ? ' aria-current="page"' : ''}>용어집<sup>${GLOSSARY_COUNT}</sup></a>
   </nav>`;
 
 const TIER_OF_KEY = Object.fromEntries(TIER_KEY.map((k, t) => [k, t]).filter(([k]) => k));
@@ -518,6 +543,7 @@ const yearsOf = (y = '') => (String(y).match(/20\d{2}/g) || []).map(Number);
 const dot = (d = '') => d.replace(/-/g, '.');
 function aboutPage() {
   const intro = { pillars: PILLARS }; // 핵심 역량 세 축(content.js)
+  const honors = historyItem('honors-club'); // 원광아너스클럽 대표 학생 선발(history.js) — 장학 · 봉사 줄에 함께
   const email = profile.links.find((l) => l.url.startsWith('mailto:'));
   const links = profile.links.filter((l) => l !== email);
   const years = [...projects.flatMap((p) => yearsOf(p.year)), ...AWARDS.map((a) => +a.year), ...CERTS.map((c) => +c.year), ...HISTORY_YEARS.map(Number)].filter(Boolean);
@@ -552,7 +578,7 @@ function aboutPage() {
           profile.scholarship
             ? `<p class="ab-honor"><b>${esc(profile.scholarship.title)}</b>${esc(profile.scholarship.date.slice(0, 4))} · 과학기술정보통신부${
                 profile.volunteer ? `<span>봉사 ${profile.volunteer.hours}시간 · ${profile.volunteer.count}건</span>` : ''
-              }</p>`
+              }${honors ? `<span>원광아너스클럽 대표 학생 · ${esc(honors.date.slice(0, 4))}</span>` : ''}</p>`
             : ''
         }
         ${profile.education?.length ? `<ul class="ab-edu" aria-label="학력">${profile.education.map((e) => `<li><b>${esc(e.school)}</b> ${esc(e.major)} <span>${esc(e.note)}</span><small>${esc(e.period)}</small></li>`).join('')}</ul>` : ''}
@@ -570,7 +596,7 @@ function aboutPage() {
       <div><dt>프로젝트</dt><dd>${projects.length}</dd></div>
       <div><dt>수상</dt><dd>${AWARDS.length}<small>대상 ${grand}</small></dd></div>
       <div><dt>자격증</dt><dd>${CERTS.length}</dd></div>
-      <div><dt>보도</dt><dd>${PRESS.length}</dd></div>
+      <div><dt>보도</dt><dd>${PRESS.length}<small>매체 ${OUTLETS}곳</small></dd></div>
       <div><dt>활동</dt><dd>${from}<small>— ${to}</small></dd></div>
     </dl>
 
@@ -618,8 +644,13 @@ function aboutPage() {
       </div>
       <div>
         ${h('06', '언론 보도', PRESS.length)}
-        <ul class="ab-press">${PRESS.map(
-          (a) => `<li><a href="${esc(a.url)}" target="_blank" rel="noopener"><time>${a.date ? esc(dot(a.date)) : '인터뷰'}</time><b>${esc(a.title)}</b><small>${esc(a.publisher)} · ${esc(a.relation)}</small></a></li>`
+        <ul class="ab-press">${STORIES.map(
+          // 소식마다 한 줄: 날짜 · 대표 기사 제목(원문 링크), 아래에 이 소식을 실은 곳(매체마다 원문 링크)
+          (st) => `<li><time datetime="${esc(st.date)}">${st.date ? esc(dot(st.date)) : '인터뷰'}</time><a class="ab-pl" href="${esc(st.lead.url)}" target="_blank" rel="noopener"><b>${esc(st.headline)}</b></a><small>${
+            st.interview ? '인터뷰 · ' : st.items.length > 1 ? `매체 ${st.outlets}곳 · ` : ''
+          }${st.items
+            .map((a) => `<a href="${esc(a.url)}" target="_blank" rel="noopener" title="${esc(a.headline)}" aria-label="${esc(`${a.publisher} — ${a.headline} (새 창)`)}">${esc(a.publisher)}</a>`)
+            .join('<span aria-hidden="true"> · </span>')}</small></li>`
         ).join('')}</ul>
       </div>
     </section>
@@ -709,7 +740,19 @@ function skillsPage() {
   </div>`;
 }
 
-function bar(back) {
+// 용어집 화면 모듈을 받지 못했을 때(연결 끊김 · 새 배포로 조각 이름이 바뀜) — 다시 불러오기는 페이지를 새로
+const glossaryMissing = () => `<div class="pg pg-glossary">
+    ${bar({ href: '/', label: '메인' })}
+    <section class="works-head">
+      ${kicker('GLOSSARY — 프로젝트 속 전공 용어')}
+      <h1 class="works-title">용어집</h1>
+      ${tabs('glossary')}
+      <p class="sk-lead">용어집을 불러오지 못했어요. 연결을 확인한 뒤 <a href="/glossary">다시 불러오기</a>를 눌러 주세요.</p>
+    </section>
+    ${footer()}
+  </div>`;
+
+export function bar(back) {
   return `<header class="pg-bar">
     <a class="pg-back" href="${back.href}" data-link>← ${esc(back.label)}</a>
     <a class="pg-brand" href="/" data-link aria-label="메인 화면으로">KWON</a>
@@ -778,7 +821,7 @@ function layoutGrid(grid) {
   return cols;
 }
 
-function footer() {
+export function footer() {
   return `<footer class="pg-foot">
     <p>${esc(profile.name)} · ${esc(profile.en)} — ${esc(profile.role)}</p>
     <ul>${profile.links.map((l) => `<li><a href="${esc(l.url)}" ${l.url.startsWith('mailto') ? '' : 'target="_blank" rel="noopener"'}>${esc(l.label)}</a></li>`).join('')}</ul>
@@ -986,6 +1029,13 @@ function techSection(p) {
     ],
   ].filter(([, , , v]) => v);
   if (!blocks.length && !t.lead) return '';
+  // 끝: 이 프로젝트에 쓰인 전공 용어 — 용어집 색인(glossary-index.json)에서 셈한다(briefs.json은 그대로). 누르면 용어집의 그 용어로
+  const terms = termsOf(p.id);
+  const termList = terms.length
+    ? `<div class="dt-terms reveal"><h3 class="dt-terms-h" id="dt-terms-h"><span class="dt-terms-ko">이 프로젝트의 용어</span><span class="dt-terms-en">GLOSSARY</span></h3><div class="dt-terms-v"><ul class="dt-terms-l" aria-labelledby="dt-terms-h">${terms
+        .map((x) => `<li><a href="/glossary#${esc(x.id)}" data-link>${sep(x.label)}</a></li>`)
+        .join('')}</ul><a class="dt-terms-all" href="/glossary" data-link>용어집에서 원리 · 수식 · 예시까지 보기<span aria-hidden="true"> →</span></a></div></div>`
+    : '';
   return `<section class="d-tech" aria-labelledby="d-tech-h">
     <h2 class="d-h" id="d-tech-h">TECH NOTES</h2>
     ${t.lead ? `<p class="dt-lead reveal">${caps(tsep(t.lead))}</p>` : ''}
@@ -999,6 +1049,7 @@ function techSection(p) {
             .join('')}</ol>`
         : ''
     }
+    ${termList}
   </section>`;
 }
 
@@ -1135,12 +1186,25 @@ function detailPage(p) {
     }
 
     ${(() => {
-      // 이 프로젝트를 다룬 공식 보도: 기사 사진 · 매체 · 날짜 · 제목
-      const list = pressOf(p.id);
+      // 이 프로젝트를 다룬 보도: 소식마다 한 덩어리 — 대표 기사(사진 · 날짜 · 제목 · 원문), 아래에 같은 소식을 실은 매체마다
+      // 매체 이름 · 그 기사의 제목 · 날짜(원문 링크). 숫자는 기사 수
+      const list = storiesOf(p.id);
+      const n = list.reduce((t, st) => t + st.items.length, 0);
       return list.length
-        ? `<section class="d-press reveal"><h2 class="d-h">IN THE PRESS<sup>${list.length}</sup></h2><ul>${list
+        ? `<section class="d-press reveal"><h2 class="d-h">IN THE PRESS<sup>${n}</sup></h2><ul class="dp-list">${list
             .map(
-              (a) => `<li><a href="${esc(a.url)}" target="_blank" rel="noopener"><span class="dp-img${a.image ? '' : ' is-text'}">${a.image ? `<img src="${esc(a.image.thumb)}" alt="" loading="lazy" decoding="async" />` : `<b>${esc(a.publisher)}</b>`}</span><span class="dp-t"><small>${esc(a.publisher)} · ${esc(a.date.replace(/-/g, '.'))} · ${esc(a.relation)}</small><b>${esc(a.title)}</b></span><i aria-hidden="true">↗</i></a></li>`
+              (st) => `<li class="dp-story${st.items.length > 1 ? ' is-many' : ''}"><a class="dp-lead" href="${esc(st.lead.url)}" target="_blank" rel="noopener"><span class="dp-img${st.image ? '' : ' is-text'}">${
+                st.image ? `<img src="${esc(st.image.thumb)}" alt="" loading="lazy" decoding="async" />` : `<b>${esc(st.lead.publisher)}</b>`
+              }</span><span class="dp-t"><small>${esc(st.lead.publisher)} · ${esc(dot(st.date))}${st.items.length > 1 ? ` · 매체 ${st.outlets}곳` : ''}</small><b>${esc(st.headline)}</b></span><i aria-hidden="true">↗</i></a>${
+                st.items.length > 1
+                  ? `<ol class="dp-outlets" aria-label="${esc(`같은 소식을 실은 곳 ${st.items.length}건`)}">${st.items
+                      .map(
+                        (a) =>
+                          `<li><a href="${esc(a.url)}" target="_blank" rel="noopener"><span class="dp-pub">${esc(a.publisher)}</span><span class="dp-h">${esc(a.headline)}</span><time datetime="${esc(a.date)}">${esc(dot(a.date))}</time><i aria-hidden="true">↗</i></a></li>`
+                      )
+                      .join('')}</ol>`
+                  : ''
+              }</li>`
             )
             .join('')}</ul></section>`
         : '';
@@ -1188,6 +1252,7 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
   let backPending = false; // history.back()을 보냈고 popstate를 기다리는 중
   let pendingPop = false; // 커튼이 도는 동안 들어온 popstate
   let filmOpener = null; // 필름에서 페이지를 연 요소(닫으면 포커스를 돌려준다)
+  let glApi = null; // 용어집이 열려 있을 때: 검색 · 목차(glossary.js bindGlossary)
 
   // 히어로 글 높이만큼 위쪽 사진의 자리를 비운다(제목이 두 줄이 되어도 겹치지 않게)
   const fitHero = () => {
@@ -1218,6 +1283,12 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
   const parse = () => {
     const path = location.pathname.replace(/\/+$/, '') || '/';
     if (path.toLowerCase() === '/awards') return { name: 'awards' };
+    if (path.toLowerCase() === '/glossary') return { name: 'glossary' };
+    // 한글 주소 /용어집 → /glossary(Vercel의 redirects가 먼저 받지만, 미리보기 · 다른 서버에서도)
+    if (hashOf(path) === '용어집') {
+      history.replaceState(history.state, '', `/glossary${location.search}${location.hash}`);
+      return { name: 'glossary' };
+    }
     if (path.toLowerCase() === '/skills') return { name: 'skills' };
     if (GONE.has(path.toLowerCase())) return toFilm();
     // 프로필은 필름의 소개 장면(한 화면씩)
@@ -1320,6 +1391,8 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
     clearTimeout(saveT);
     heroRO?.disconnect();
     heroRO = null;
+    glApi?.destroy();
+    glApi = null;
     pageMedia = [];
     deck?.destroy();
     deck = null;
@@ -1330,6 +1403,7 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
     else if (route.name === 'slides') page.innerHTML = slidesMod.slidesPage(byId(route.id));
     else if (route.name === 'skills') page.innerHTML = skillsPage();
     else if (route.name === 'resume') page.innerHTML = aboutPage();
+    else if (route.name === 'glossary') page.innerHTML = glMod ? glMod.glossaryPage(glossaryData()) : glossaryMissing();
     else if (route.name === 'awards') {
       const a = awardsPage();
       pageMedia = a.media;
@@ -1343,7 +1417,7 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
     measureHero();
     bind(route, { deferFit });
     const p = route.name === 'detail' || route.name === 'slides' ? byId(route.id) : null;
-    const name = { awards: 'Awards', skills: 'Skills', resume: 'Résumé' }[route.name] || 'Works';
+    const name = { awards: 'Awards', skills: 'Skills', resume: 'Résumé', glossary: '용어집 Glossary' }[route.name] || 'Works';
     document.title = p ? `${p.title}${route.name === 'slides' ? ' — 발표 슬라이드' : ''} — 권용현 Physical AI Portfolio` : `${name} — 권용현 Physical AI Portfolio`;
     page.focus({ preventScroll: true });
     if (route.name === 'slides') return; // 슬라이드의 #3은 슬라이드 번호(덱이 읽는다)
@@ -1364,6 +1438,8 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
     clearTimeout(saveT);
     heroRO?.disconnect();
     heroRO = null;
+    glApi?.destroy();
+    glApi = null;
     heroMediaEl = progressEl = null;
     deck?.destroy();
     deck = null;
@@ -1476,7 +1552,10 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
       rv.style.transition = '';
     }
     const y = renderAll(() => to.getBoundingClientRect().top - new DOMMatrix(getComputedStyle(to).transform).m42 + page.scrollTop);
-    page.scrollTo({ top: Math.max(0, y - page.querySelector('.pg-bar').offsetHeight - 10), behavior: smooth && !reducedMotion ? 'smooth' : 'auto' });
+    // 위 막대 아래에 화면 폭 가득 붙는 줄(용어집의 휴대폰 검색 줄 — [data-stick])이 있으면 그 높이만큼 더 띄운다
+    const stick = page.querySelector('[data-stick]');
+    const extra = stick && stick.offsetWidth > page.clientWidth * 0.8 && getComputedStyle(stick).position === 'sticky' ? stick.offsetHeight : 0;
+    page.scrollTo({ top: Math.max(0, y - page.querySelector('.pg-bar').offsetHeight - 10 - extra), behavior: smooth && !reducedMotion ? 'smooth' : 'auto' });
     (to.querySelector('[tabindex="-1"]') || to).focus({ preventScroll: true });
     to.classList.remove('is-hit');
     void to.offsetWidth;
@@ -1485,7 +1564,17 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
   // 주소의 #자리(/awards#y2025 · /skills#… )로
   const jumpHash = (smooth) => {
     const id = hashOf(location.hash);
-    if (id) jumpTo(page.querySelector(`#${CSS.escape(id)}`), smooth);
+    if (!id) return;
+    glApi?.show(id); // 용어집: 걸러 보는 중이라 그 용어가 숨어 있으면 먼저 전체로
+    jumpTo(page.querySelector(`#${CSS.escape(id)}`), smooth);
+  };
+  // 용어집 안에서 뒤로 · 앞으로 가기(/glossary#a → #b): 같은 페이지이므로 다시 그리지 않고, 그 기록의 스크롤 자리로(없으면 그 용어로)
+  const glossaryPop = (st) => {
+    const id = hashOf(location.hash);
+    if (id) glApi?.show(id);
+    if (st && typeof st.scroll === 'number') restoreView({ scroll: st.scroll, focus: st.focus || null });
+    else if (id) jumpHash(false);
+    else page.scrollTo({ top: 0 });
   };
 
 
@@ -1595,6 +1684,12 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
       bindSkills();
       if (!reducedMotion)
         gsap.fromTo(page.querySelectorAll('.works-title, .pg-tabs a, .sk-lead, .sk-sum > div'), { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.04, ease: 'expo.out', delay: 0.2, clearProps: 'opacity,visibility,transform' });
+    } else if (route.name === 'glossary') {
+      // 검색 · 분야 칩 · 목차(glossary.js). Enter로 고른 용어는 다른 용어 링크처럼 주소에 #id를 남긴다(뒤로 가기로 돌아옴)
+      if (glMod && glossaryData()) glApi = glMod.bindGlossary(page, glossaryData(), { go: (id) => navigate(`/glossary#${id}`), flash, copyText });
+      // 주소에 #용어가 있으면 머리는 움직이지 않는다(곧 그 용어로 옮기므로)
+      if (!reducedMotion && !location.hash)
+        gsap.fromTo(page.querySelectorAll('.works-title, .pg-tabs a, .gl-lead, .gl-sum > div, .gl-chips button'), { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.03, ease: 'expo.out', delay: 0.2, clearProps: 'opacity,visibility,transform' });
     } else {
       const p = byId(route.id);
       const media = detailImages(p).map((im) => ({ type: 'image', src: im.src, caption: im.caption }));
@@ -1627,6 +1722,13 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
       if (!reducedMotion) gsap.fromTo(page.querySelectorAll('.d-hero-text > *'), { autoAlpha: 0, y: 36 }, { autoAlpha: 1, y: 0, duration: 1, stagger: 0.08, ease: 'expo.out', delay: 0.25 });
     }
     page.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
+    // 보기 전환 탭이 옆으로 넘치는 좁은 화면: 지금 페이지의 탭(맨 끝의 용어집 등)이 잘리지 않게 그 탭까지 밀어 둔다
+    const tabRow = page.querySelector('.pg-tabs');
+    const onTab = tabRow?.querySelector('.is-on');
+    if (onTab && tabRow.scrollWidth > tabRow.clientWidth + 1) {
+      const d = onTab.getBoundingClientRect().right - tabRow.getBoundingClientRect().right;
+      if (d > 0) tabRow.scrollLeft += d + 6;
+    }
     // 분야 카드 · 자격 줄 · 연도 칩: 페이지 안의 그 구획으로(주소는 그대로)
     page.querySelectorAll('[data-jump]').forEach((a) =>
       a.addEventListener('click', (e) => {
@@ -1666,13 +1768,22 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
       await loadAlgos().catch(() => {});
       if (location.pathname !== at) return;
     }
+    // 용어집: 화면 모듈과 본문 데이터를 받은 뒤에 — 받는 사이 주소가 바뀌었으면 이 이동은 버린다(받지 못하면 다시 불러오기 안내)
+    if (route.name === 'glossary' && !(glMod && glossaryReady())) {
+      const at = location.pathname;
+      await warmGlossary().catch(() => {});
+      if (location.pathname !== at) return;
+    }
     if (lightbox.open) lightbox.close('history'); // 주소가 바뀌며 닫힌다(연 기록은 이미 뒤에 있다)
     // 없는 프로젝트 주소는 아카이브 주소로 바로잡는다
     if (route.missing) {
       history.replaceState(history.state, '', '/works');
       flash('찾는 프로젝트가 없어 전체 목록을 보여 드려요');
     }
-    if (current && route.name === current.name && route.id === current.id && route.cat === current.cat) return;
+    if (current && route.name === current.name && route.id === current.id && route.cat === current.cat) {
+      if (route.name === 'glossary') glossaryPop(restore);
+      return;
+    }
     const prev = current;
     current = route.name === 'film' ? null : route;
     toTop.classList.remove('is-on');
@@ -1718,7 +1829,12 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
     if (url.pathname + url.search === location.pathname + location.search) {
       // 같은 페이지 안의 다른 자리(#)
       if (url.hash && current) {
-        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+        // 용어집의 용어 사이를 오가는 것은 새 기록으로(뒤로 가기로 읽던 용어 · 자리로 돌아온다) — 떠나는 기록에 보던 자리를 적어 두고
+        if (current.name === 'glossary' && url.hash !== location.hash) {
+          saveView();
+          clearTimeout(saveT);
+          history.pushState({ app: true, depth: (history.state?.depth || 1) + 1, fromFilm: false, from: location.pathname }, '', url.pathname + url.search + url.hash);
+        } else history.replaceState(history.state, '', url.pathname + url.search + url.hash);
         jumpHash(true);
       }
       return;
@@ -1819,6 +1935,7 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
   // 슬라이드로 가는 단추에 손이 가면 모듈을 미리 받아 둔다(누르면 바로 열리게)
   // 알고리즘 · 구현이 있는 프로젝트로 가는 링크도 그 데이터를 미리 받아 둔다
   const warmSlides = (e) => {
+    if (e.target.closest?.('a[href^="/glossary"]') && !(glMod && glossaryReady())) warmGlossary().catch(() => {});
     const a = e.target.closest?.('a[href^="/works/"]');
     if (!a) return;
     const href = a.getAttribute('href');
@@ -1846,6 +1963,15 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
       return;
     }
     apply(parse(), { restore: history.state });
+  });
+  // #만 다른 기록 사이의 이동(/glossary#a → #b — 주소창 · 뒤로 · 앞으로 가기): 브라우저가 popstate 뒤에 그 요소를 맨 위(위 막대 밑)로
+  // 옮긴다 — hashchange에서 다시 맞춘다. 보던 자리가 적힌 기록은 그 자리로, 아니면 그 용어를 위 막대 아래로(제목에 초점)
+  addEventListener('hashchange', () => {
+    if (!current || busy || current.name === 'slides' || page.hidden) return;
+    const st = history.state;
+    if (typeof st?.scroll === 'number') {
+      if (Math.abs(page.scrollTop - st.scroll) > 1) restoreView({ scroll: st.scroll });
+    } else jumpHash(false);
   });
 
   return {
@@ -1883,6 +2009,12 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
       }
       if (e.key === 'Escape') {
         close();
+        return true;
+      }
+      // 용어집: / 키로 검색 칸에(입력 칸 · 코드 칸이 아닐 때)
+      if (current.name === 'glossary' && e.key === '/' && !ownsArrows(e.target) && glApi) {
+        e.preventDefault();
+        glApi.focusSearch();
         return true;
       }
       // 프로젝트 페이지: ← → 로 이전 · 다음 프로젝트(라이트박스 · 입력 칸 · 코드 칸 · 옆으로 스크롤되는 칸에서는 그 칸이 키를 쓴다)

@@ -1,0 +1,905 @@
+/* ── 용어집(/glossary) ───────────────────────────────────────────
+   glossary.js가 불러온다(용어집 주소에서만). 머리(제목 · 탭 · 한 줄 목적 · 수치 · 분야 칩)는 다른 아카이브 페이지와 같은 틀,
+   본문은 넓은 화면에서 왼쪽 찾기 · 목차(붙어 따라옴) | 오른쪽 용어, 좁은 화면(860px 이하)에서는 위에 붙는 검색 줄 + 펼치는 목차.
+   용어 한 칸: 분야 · 번호 · 링크 → 이름 · 영어 → 한 줄 풀이 → 원리 → 수식(학술지처럼 번호 붙은 종이 상자 — 알고리즘 · 구현과 같은 결)
+   → 예시 → 이 포트폴리오에서 → 함께 보면 좋은 용어 → 참고 문헌 */
+[data-gc='ai'] {
+  --gc: #c48bff;
+}
+[data-gc='robotics'] {
+  --gc: #ff6b1a;
+}
+[data-gc='systems'] {
+  --gc: #3dff9a;
+}
+.pg-glossary {
+  --gl-bar: 72px;
+  --serif: 'STIX Two Text', 'Cambria', 'Times New Roman', 'Noto Serif', 'DejaVu Serif', serif;
+  --paper: #f6f1e8;
+  --p-ink: #1f1a15;
+  --p-mute: #6c5f53;
+}
+.pg-glossary .pg-bar {
+  background: rgba(5, 7, 12, 0.8);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 820px), (pointer: coarse) {
+  .pg-glossary .pg-bar {
+    background: rgba(5, 7, 12, 0.97);
+  }
+}
+@media (max-width: 820px) {
+  .pg-glossary {
+    --gl-bar: 60px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .pg-glossary {
+    --gl-bar: 56px;
+  }
+}
+
+/* ── 머리 ── */
+.gl-title {
+  font-size: clamp(64px, 10vw, 168px);
+  letter-spacing: -0.045em;
+}
+.gl-title-en {
+  margin-left: 0.2em;
+  font-size: 0.4em;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--muted);
+}
+.gl-lead {
+  max-width: 40em;
+  margin: 22px auto 0;
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--fg-2);
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.gl-lead a {
+  color: var(--cyan);
+  text-decoration: underline;
+}
+.gl-sum {
+  margin-top: 22px;
+}
+.gl-chips {
+  margin-top: 22px;
+}
+.gl-chips button[data-gc]:not([data-gc='all']) sup {
+  color: var(--gc);
+}
+.gl-chips button.is-on[data-gc]:not([data-gc='all']) {
+  background: var(--gc);
+  border-color: var(--gc);
+}
+.gl-chips button.is-on sup {
+  color: var(--bg);
+}
+
+/* ── 본문 틀: 찾기 · 목차 | 용어 ── */
+.gl-wrap {
+  display: grid;
+  grid-template-columns: minmax(232px, 296px) minmax(0, 1fr);
+  gap: 0 clamp(32px, 4vw, 64px);
+  align-items: start;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 30px var(--pad) 40px;
+}
+.gl-side {
+  position: sticky;
+  top: calc(var(--gl-bar) + 18px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: calc(100vh - var(--gl-bar) - 36px);
+  max-height: calc(100dvh - var(--gl-bar) - 36px);
+}
+.gl-find {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gl-q-l {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.gl-q-box {
+  position: relative;
+}
+.gl-q {
+  width: 100%;
+  height: 46px;
+  padding: 0 42px 0 42px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--fg);
+  font: 500 15px/1 var(--sans);
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.gl-q::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.gl-q::-webkit-search-cancel-button,
+.gl-q::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+.gl-q:focus {
+  outline: none;
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(94, 242, 255, 0.18);
+}
+.gl-q-i {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.gl-q-x {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  font-size: 20px;
+  line-height: 1;
+  color: var(--fg-2);
+}
+.gl-q-x:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fg);
+}
+.gl-q-x[hidden] {
+  display: none;
+}
+.gl-ix-btn {
+  display: none;
+}
+.gl-count {
+  min-height: 1.5em;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  word-break: keep-all;
+}
+.gl-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 목차: 분야별 | 가나다순 — 넓은 화면에서는 남은 높이 안에서 스스로 스크롤 */
+.gl-ix {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 4px 12px 0;
+  border-top: 1px solid var(--line);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+.gl-ix-mode {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 3px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+}
+.gl-ix-mode button {
+  padding: 6px 13px;
+  border-radius: 999px;
+  font: 600 12.5px var(--sans);
+  color: var(--fg-2);
+  transition:
+    background 0.25s,
+    color 0.25s;
+}
+.gl-ix-mode button[aria-pressed='true'] {
+  background: var(--fg);
+  color: var(--bg);
+}
+.gl-ix-list[hidden],
+.gl-ix-g[hidden],
+.gl-ix li[hidden] {
+  display: none;
+}
+.gl-ix-g + .gl-ix-g {
+  margin-top: 16px;
+}
+.gl-ix-h {
+  margin: 0 0 4px 12px;
+  font: 700 12px var(--sans);
+  letter-spacing: 0.01em;
+  color: var(--gc, var(--muted));
+}
+.gl-ix-h sup {
+  margin-left: 5px;
+  font: 400 10px var(--mono);
+  color: var(--muted);
+}
+.gl-ix-h.is-letter {
+  font: 700 15px var(--display);
+  color: var(--fg);
+}
+.gl-ix ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gl-ix a {
+  display: block;
+  padding: 5px 10px;
+  border-left: 2px solid transparent;
+  border-radius: 0 6px 6px 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--fg-2);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  transition:
+    color 0.2s,
+    background 0.2s,
+    border-color 0.2s;
+}
+.gl-ix a:hover {
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.045);
+}
+.gl-ix a[aria-current] {
+  color: var(--fg);
+  border-left-color: var(--gc, var(--cyan));
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* ── 용어 ── */
+.gl-main {
+  min-width: 0;
+  max-width: 820px;
+}
+.gl-cat[hidden],
+.gl-term[hidden],
+.gl-empty[hidden] {
+  display: none;
+}
+.gl-cat + .gl-cat {
+  margin-top: 64px;
+}
+.gl-cat-head {
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--line-2);
+}
+.gl-cat-k {
+  font: 11px var(--mono);
+  letter-spacing: 0.2em;
+  color: var(--gc);
+}
+.gl-cat-k span {
+  margin-right: 10px;
+  color: var(--muted);
+}
+.gl-cat-h {
+  margin-top: 10px;
+  font-size: clamp(28px, 3.2vw, 44px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  word-break: keep-all;
+}
+.gl-cat-h sup {
+  margin-left: 8px;
+  font: 400 12px var(--mono);
+  letter-spacing: 0.1em;
+  vertical-align: top;
+  color: var(--gc);
+}
+.gl-cat-lead {
+  max-width: 44em;
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--fg-2);
+  word-break: keep-all;
+  text-wrap: pretty;
+}
+.gl-term {
+  padding: 40px 0 46px;
+  border-bottom: 1px solid var(--line);
+}
+/* 긴 목록: 화면에 가까워질 때 그린다(크기는 미리 어림 — 한 번 그리면 기억). #용어로 옮길 때는 site.js renderAll이 잠깐 모두 그려 잰다 */
+@supports (content-visibility: auto) {
+  .gl-term {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 1800px; /* 1440 · 1024 · 768 폭에서 잰 가운데 값(안쪽 여백 제외) 1735 · 1943 · 1792 */
+  }
+}
+.gl-th {
+  position: relative;
+  isolation: isolate;
+}
+.gl-tk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  font: 11px var(--mono);
+  letter-spacing: 0.16em;
+  color: var(--muted);
+}
+.gl-tcat {
+  font: 700 12.5px var(--sans);
+  letter-spacing: 0.01em;
+  color: var(--gc);
+}
+.gl-copy {
+  margin-left: auto;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font: 600 11.5px var(--sans);
+  letter-spacing: 0.01em;
+  color: var(--muted);
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+.gl-copy:hover,
+.gl-copy:focus-visible {
+  color: var(--fg);
+  border-color: var(--line-2);
+}
+.gl-tt {
+  margin-top: 10px;
+  font-size: clamp(26px, 2.8vw, 36px);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.035em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.gl-tt:focus {
+  outline: none;
+}
+.gl-ten {
+  margin-top: 6px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 16.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+/* #용어로 옮겨 왔을 때: 머리를 잠깐 그 분야 색으로 밝힌다 */
+.gl-term.is-hit .gl-th::before {
+  content: '';
+  position: absolute;
+  inset: -14px -18px -12px;
+  z-index: -1;
+  border-radius: 14px;
+  background: var(--gc);
+  opacity: 0;
+  animation: gl-hit 1.8s ease-out;
+  pointer-events: none;
+}
+@keyframes gl-hit {
+  12% {
+    opacity: 0.16;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.gl-short {
+  margin-top: 18px;
+  padding-left: 16px;
+  border-left: 3px solid var(--gc);
+  font-size: 18px;
+  line-height: 1.75;
+  color: var(--fg);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.gl-sec {
+  margin-top: 32px;
+}
+.gl-k {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+  font: 700 14.5px var(--sans);
+  color: var(--fg);
+}
+.gl-k em {
+  font: normal 10.5px var(--mono);
+  letter-spacing: 0.18em;
+  color: var(--muted);
+}
+.gl-prin p {
+  font-size: 16.5px;
+  line-height: 1.85;
+  color: var(--fg-2);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.gl-prin p + p {
+  margin-top: 14px;
+}
+/* 글 속 표기: **굵게**는 본문 글꼴 그대로 굵게(알고리즘 상자의 예약어처럼 세리프로 바꾸지 않는다), `코드`는 고정폭, $수식$은 기울인 세리프 */
+.gl-term .al-kw {
+  font-family: inherit;
+  font-weight: 700;
+  color: var(--fg);
+}
+.gl-term code {
+  padding: 0.05em 0.32em;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  font-family: var(--mono);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+.gl-term .al-m {
+  font-size: 1.06em;
+  color: var(--fg);
+}
+
+/* 수식: 밝은 종이 위 — 이름 | 가운데 식 | 번호, 아래에 풀이 */
+.gl-eqs {
+  margin: 0;
+  padding: 2px 20px;
+  list-style: none;
+  border-top: 2px solid var(--p-ink);
+  border-bottom: 2px solid var(--p-ink);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--p-ink);
+}
+.gl-eq {
+  padding: 13px 0 12px;
+}
+.gl-eq + .gl-eq {
+  border-top: 1px solid rgba(31, 26, 21, 0.16);
+}
+.gl-eq-row {
+  display: grid;
+  grid-template-columns: minmax(5em, 9em) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 14px;
+}
+.gl-eq-l {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--p-mute);
+  word-break: keep-all;
+}
+.gl-term .gl-eq-m {
+  font-size: 18.5px;
+  line-height: 1.55;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--p-ink);
+}
+.gl-eq-no {
+  font-family: var(--serif);
+  font-size: 15px;
+  color: var(--p-ink);
+}
+.gl-eq-d {
+  margin: 7px 0 0;
+  font-size: 14px;
+  line-height: 1.75;
+  color: #3e352d;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.gl-eqs .al-m,
+.gl-eqs .al-kw {
+  color: var(--p-ink);
+}
+.gl-eqs code {
+  background: rgba(31, 26, 21, 0.08);
+}
+
+/* 예시: 직접 계산한 수 — 점선 상자 */
+.gl-ex {
+  padding: 16px 20px;
+  border: 1px dashed rgba(94, 242, 255, 0.38);
+  border-radius: 10px;
+  background: rgba(94, 242, 255, 0.04);
+}
+.gl-ex p {
+  font-size: 15.5px;
+  line-height: 1.85;
+  color: var(--fg-2);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 이 포트폴리오에서: 프로젝트(분야 색 · 연도 · 제목 → 프로젝트 페이지)와 그 프로젝트에서 어떻게 쓰였는지 */
+.gl-uses {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gl-uses li {
+  padding: 14px 16px 15px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--cc, var(--line-2));
+  border-radius: 4px 12px 12px 4px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.gl-uses a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 12px;
+  row-gap: 3px;
+}
+.gl-u-k {
+  grid-column: 1 / -1;
+  font: 600 12px var(--sans);
+  color: var(--cc, var(--muted));
+}
+.gl-uses b {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: keep-all;
+  transition: color 0.2s;
+}
+.gl-uses i {
+  font-style: normal;
+  color: var(--cc, var(--muted));
+  transition: transform 0.25s var(--ease);
+}
+.gl-uses a:hover b,
+.gl-uses a:focus-visible b {
+  color: var(--cc, var(--cyan));
+}
+.gl-uses a:hover i {
+  transform: translateX(3px);
+}
+.gl-uses p {
+  margin-top: 8px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--fg-2);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 함께 보면 좋은 용어 */
+.gl-rel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gl-rel a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  font: 600 13px var(--sans);
+  color: var(--fg-2);
+  word-break: keep-all;
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    background 0.2s;
+}
+.gl-rel a::before {
+  content: '#';
+  content: '#' / '';
+  margin-right: 5px;
+  color: var(--muted);
+}
+.gl-rel a:hover,
+.gl-rel a:focus-visible {
+  color: var(--fg);
+  border-color: var(--fg);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* 참고 문헌: [1] 제목 — 그 아래 주소의 이름 */
+.gl-refs {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: gl-ref;
+}
+.gl-refs li {
+  display: grid;
+  grid-template-columns: 2.3em minmax(0, 1fr);
+  counter-increment: gl-ref;
+}
+.gl-refs li::before {
+  content: '[' counter(gl-ref) ']';
+  padding-top: 0.2em;
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+.gl-refs a {
+  display: block;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+.gl-refs a:hover span,
+.gl-refs a:focus-visible span {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.gl-refs small {
+  display: block;
+  margin-top: 2px;
+  font: 11px var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.gl-empty {
+  padding: 48px 0 30px;
+  text-align: center;
+  color: var(--fg-2);
+  word-break: keep-all;
+}
+.gl-empty p {
+  max-width: 34em;
+  margin: 0 auto;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.gl-empty b {
+  color: var(--fg);
+}
+.gl-reset {
+  margin-top: 18px;
+  padding: 11px 18px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  font: 600 13px var(--sans);
+}
+.gl-reset:hover {
+  border-color: var(--fg);
+}
+.gl-note {
+  margin-top: 46px;
+  text-align: left;
+}
+
+/* ── 좁은 화면(860px 이하): 한 단 — 위 막대 아래에 검색 줄이 붙고, 목차는 '목차' 단추로 그 아래에 펼친다 ── */
+@media (max-width: 860px) {
+  .gl-wrap {
+    display: block;
+    padding-top: 12px;
+  }
+  .gl-side {
+    top: var(--gl-bar);
+    z-index: 6;
+    gap: 3px;
+    max-height: none;
+    margin: 0 calc(-1 * var(--pad));
+    padding: 10px var(--pad) 7px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(5, 7, 12, 0.97);
+  }
+  .gl-find {
+    flex-direction: row;
+    align-items: center;
+  }
+  .gl-q-l {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .gl-q-box {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .gl-q {
+    height: 44px;
+    font-size: 16px; /* 16px 아래면 iOS가 확대한다 */
+  }
+  .gl-ix-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--line-2);
+    border-radius: 12px;
+    font: 600 14px var(--sans);
+    color: var(--fg);
+  }
+  .gl-ix-btn i {
+    width: 7px;
+    height: 7px;
+    margin-top: -3px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.25s var(--ease);
+  }
+  .gl-side.is-open .gl-ix-btn {
+    border-color: var(--fg);
+  }
+  .gl-side.is-open .gl-ix-btn i {
+    margin-top: 3px;
+    transform: rotate(-135deg);
+  }
+  .gl-count {
+    min-height: 1.4em;
+    font-size: 12px;
+  }
+  .gl-ix {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: min(68vh, 620px);
+    max-height: min(68dvh, 620px);
+    padding: 14px var(--pad) 20px;
+    border-top: 0;
+    border-bottom: 1px solid var(--line-2);
+    background: #0a0e15;
+    box-shadow: 0 26px 44px rgba(0, 0, 0, 0.62);
+  }
+  .gl-side.is-open .gl-ix {
+    display: block;
+  }
+  .gl-ix ol {
+    columns: 2;
+    column-gap: 14px;
+  }
+  .gl-ix li {
+    break-inside: avoid;
+  }
+  .gl-ix a {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  .gl-main {
+    max-width: none;
+  }
+  .gl-cat-head {
+    padding-top: 26px;
+  }
+  .gl-cat + .gl-cat {
+    margin-top: 40px;
+  }
+  .gl-term {
+    padding: 32px 0 36px;
+  }
+  .gl-short {
+    font-size: 16.5px;
+  }
+  .gl-prin p {
+    font-size: 15.5px;
+    line-height: 1.8;
+  }
+  .gl-eqs {
+    padding: 2px 14px;
+  }
+  .gl-eq-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+  .gl-eq-l {
+    grid-column: 1 / -1;
+  }
+  .gl-term .gl-eq-m {
+    font-size: 16px;
+    text-align: left;
+  }
+  .gl-ex {
+    padding: 14px 15px;
+  }
+  .gl-ex p {
+    font-size: 15px;
+  }
+  /* 글 속 긴 식은 칸에서 줄을 바꾼다(한 줄로 두면 좁은 화면 밖으로 나간다) */
+  .gl-term p .al-m {
+    white-space: normal;
+  }
+  .gl-note {
+    margin-top: 34px;
+  }
+}
+@media (max-width: 860px) and (min-width: 600px) {
+  .gl-ix ol {
+    columns: 3;
+  }
+}
+@supports (content-visibility: auto) {
+  @media (max-width: 600px) {
+    .gl-term {
+      contain-intrinsic-size: auto 2500px; /* 390 폭 가운데 값 2533 */
+    }
+  }
+}
+/* 눕힌 휴대폰: 화면이 낮아 검색 줄을 붙이지 않는다(목차 단추는 그대로) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .gl-side {
+    position: relative;
+    top: auto;
+  }
+}
+@media (pointer: coarse) {
+  .gl-rel a {
+    min-height: 44px;
+    padding: 10px 16px;
+  }
+  .gl-copy {
+    min-height: 36px;
+  }
+  .gl-ix-mode button {
+    min-height: 40px;
+    padding: 8px 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gl-term.is-hit .gl-th::before {
+    animation: none;
+  }
+}
+@media print {
+  .gl-side,
+  .gl-chips,
+  .gl-copy {
+    display: none !important;
+  }
+  .gl-wrap {
+    display: block;
+  }
+}

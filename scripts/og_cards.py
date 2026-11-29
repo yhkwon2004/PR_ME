@@ -4,7 +4,7 @@
   python3 scripts/og_cards.py
 
   public/og/<프로젝트 id>.jpg  프로젝트마다: 대표 사진 + 분야 · 연도 · 제목 · 한 줄 소개 · 수상
-  public/og/about.jpg · works.jpg · awards.jpg · skills.jpg  모아 보기 페이지
+  public/og/about.jpg · works.jpg · awards.jpg · skills.jpg · glossary.jpg  모아 보기 페이지 · 용어집
   public/icons/apple-touch-icon.png · icon-192.png · icon-512.png  홈 화면 아이콘(favicon.svg와 같은 그림)
 모든 글은 src/data/*.json과 src/content.js에 이미 있는 기록에서 가져온다. 프로젝트 기록이 바뀌면 다시 돌린다.
 """
@@ -234,6 +234,20 @@ def section_card(out, kicker, title, sub, stats, files, path):
     img.save(out, 'JPEG', quality=80, optimize=True, progressive=True)
 
 
+def glossary_card(by_id):
+    """용어집(/glossary) 카드 — 용어 · 수식 · 쓰인 프로젝트 수(glossary.json), 사진은 용어가 가장 많이 쓰인 프로젝트 넷."""
+    terms = load('glossary.json')
+    used = {}
+    for e in terms:
+        for u in e['uses']:
+            used[u['project']] = used.get(u['project'], 0) + 1
+    top = [i for i, _ in sorted(used.items(), key=lambda kv: -kv[1]) if i in by_id and by_id[i].get('cover')][:4]
+    section_card(os.path.join(OUT, 'glossary.jpg'), 'GLOSSARY — 프로젝트 속 전공 용어', f'용어집 · 용어 {len(terms)}',
+                 '원리부터 번호 붙은 수식 · 계산 예시 · 이 포트폴리오에서 쓰인 곳까지',
+                 [(str(len(terms)), '용어'), (str(sum(len(e['formulas']) for e in terms)), '수식'), (str(len(used)), '프로젝트')],
+                 [by_id[i]['cover'] for i in top], '/glossary')
+
+
 def app_icons():
     """favicon.svg(64x64)와 같은 그림을 PNG로 — 홈 화면 · 북마크 아이콘. 네 배로 그린 뒤 줄여 가장자리를 부드럽게."""
     d_out = os.path.join(ROOT, 'public', 'icons')
@@ -256,7 +270,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     projects = [p for p in load('projects.json') if not p.get('hidden')]
     for name in os.listdir(OUT):  # 합쳐지거나 숨긴 프로젝트의 지난 카드는 지운다
-        if name[:-4] not in {p['id'] for p in projects} | {'about', 'works', 'awards', 'skills'}:
+        if name[:-4] not in {p['id'] for p in projects} | {'about', 'works', 'awards', 'skills', 'glossary'}:
             os.remove(os.path.join(OUT, name))
     awards = load('awards.json')
     press = load('press.json')
@@ -284,6 +298,7 @@ def main():
     section_card(os.path.join(OUT, 'skills.jpg'), 'SKILL MAP — 프로젝트가 증명하는 기술', f'Skills · 기술 {n_skills}',
                  '숙련도 점수 대신 근거를 셉니다 — 기술마다 그 기술을 쓴 프로젝트와 수상을 잇습니다',
                  [(str(n_skills), '기술'), (str(n_domains), '분야'), (str(n_certs), '자격증')], covers[2:6], '/skills')
+    glossary_card(by_id)
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT))
     print(f'{len(os.listdir(OUT))} cards, {total // 1024} KB → {OUT}')
 

@@ -1,5 +1,5 @@
 // 한 장면 안의 여러 화면(비트): 스크롤 없이 영화처럼 한 화면씩 바뀐다 — 휠 · 스와이프 · 방향키 · 아래 칸 · 자동 재생.
-// 필름은 프로젝트에 집중한다: 01 소개(이 세 화면) → 02 프로젝트(드론 · 모빌리티 / 로봇 · AI / 창업 · 제품개발) → 03 보도 · 수상.
+// 필름은 프로젝트에 집중한다: 01 소개(이 두 화면 — 지금 · INFUTECH 화면은 감춤) → 02 프로젝트(드론 · 모빌리티 / 로봇 · AI / 창업 · 제품개발) → 03 보도 · 수상.
 // 성장 과정 · 보유 역량 · 미래 계획은 따로 떨어진 발표 자료(yhkwon2004/wku_portfolio)에서 다룬다.
 import gsap from 'gsap';
 import { onFontsLoaded } from '../core/schedule.js';
@@ -27,11 +27,11 @@ function kicker(i, text) {
   return `<p class="kicker b-a"><span class="kicker-no">SC ${pad(i)}</span>${chapter ? `<span class="kicker-ch">CH ${esc(chapter[0])}<span class="kicker-chn"> · ${esc(chapter[1])}</span></span>` : ''}<span class="kicker-txt">${txt}</span><!--bt-idx--></p>`;
 }
 
-// ── 소개: 실제 이력서처럼 세 화면 — 다음 장면부터 프로젝트 ──
+// ── 소개: 실제 이력서처럼 두 화면(③ 지금 · INFUTECH는 profile.now.show로 감춤) — 다음 장면부터 프로젝트 ──
 // 잡지 지면처럼 상자 없이 — 세 단(column) · 가는 선 · 큰 활자(beats.css)
 // ① 소개: [큰 증명사진 + 장학] | [이름 · 한 줄 · 소속 · 연락처] | [대표 프로젝트 여덟 · 수상(등급별 수 · 대상 상장 작게)]
 // ② 학력 · 기록: 위에 큰 숫자 넷, 아래 [학력] | [다루는 언어 · 스킬(분야마다 한 줄)]
-// ③ 지금 · INFUTECH: 기획 기사 펼침면 — 큰 제품 사진 | 소속 · 역할 · 리드 · 성과 넷 · 더 · 팀 — 자세한 기록은 프로젝트 페이지
+// ③ 지금 · INFUTECH(profile.now.show가 true일 때만): 기획 기사 펼침면 — 큰 제품 사진 | 소속 · 역할 · 리드 · 성과 넷 · 더 · 팀 — 자세한 기록은 프로젝트 페이지
 function profileBeats(scene, i) {
   const email = profile.links.find((l) => l.url.startsWith('mailto:'));
   const grand = AWARDS.filter((a) => a.tier === 1);
@@ -47,7 +47,8 @@ function profileBeats(scene, i) {
   const tiers = [1, 2, 3, 4, 5].map((t) => [TIER_LABEL[t], AWARDS.filter((a) => a.tier === t).length]).filter(([, n]) => n);
   const feat = FEATURED.map(byId).filter(Boolean);
   const edu = profile.education || [];
-  const now = profile.now;
+  // 지금 · INFUTECH 화면은 profile.now.show가 false면 빠진다(본인 요청으로 감춤) — 소개는 두 화면, 화면 칸 · 번호(01 / 02)도 따라 준다
+  const now = profile.now && profile.now.show !== false ? profile.now : null;
   const nowP = now && byId(now.project);
   const cur = edu.filter((e) => e.note !== '입학');
   // 연락처: 이름표 + 값 + 화살표(메일 →, 바깥 주소 ↗) — 읽기 프로그램은 '이름표 값'으로 읽는다

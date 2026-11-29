@@ -4,7 +4,7 @@ import { byId, projects as ALL_PROJECTS, categoryOf, FEATURED } from '../data/pr
 import { AWARDS, AWARD_REEL, bestOf } from '../data/awards.js';
 import { ORGS, WALL } from '../data/orgs.js';
 import { projectCard, awardCard, pressCard, orgMark, deckInfo, deckAwardInfo, deckPressInfo, deckAllCard, deckAllInfo, sep } from '../pages/site.js';
-import { PRESS } from '../data/press.js';
+import { PRESS, STORIES } from '../data/press.js';
 import { renderBeats, bindBeats } from './beats.js';
 import { onResize, onFontsLoaded } from '../core/schedule.js';
 
@@ -128,7 +128,7 @@ function creditBeat(c, kicker) {
       [ALL_PROJECTS.length, 'Projects', '프로젝트'],
       [AWARDS.length, 'Awards', '수상'],
       [grand.length, 'Grand Prize', '대상'],
-      [PRESS.length, 'Press', '공식 보도'],
+      [PRESS.length, 'Press', '보도 기사'],
     ];
     return `<section class="cb cb-record">
       <p ${a(0)}><span class="cb-role">${esc(c.role)}</span></p>
@@ -175,7 +175,7 @@ function render(scene, i) {
   }
   // 한 장면 안의 여러 화면(소개 · 성장 · 이력) — 스크롤 없이 한 화면씩
   if (L === 'beats') return renderBeats(scene, i);
-  // 보도: 대학 · 기관 공식 기사를 오려 낸 지면처럼 한 장씩 — 누르면 기사 원문(새 창)
+  // 보도: 소식마다 기사를 오려 낸 지면 한 장 — 누르면 대표 기사 원문(새 창), 설명 줄에 이 소식을 실은 매체마다 원문 링크
   if (L === 'reel' && scene.press) {
     return `<div class="reel-scene press-scene">
       <div class="reel-head panel-content">
@@ -185,12 +185,12 @@ function render(scene, i) {
         ${scene.stats ? `<ul class="mini-stats" data-r>${scene.stats.map((s) => `<li><b>${esc(s.value)}</b><span>${esc(s.label)}</span></li>`).join('')}</ul>` : ''}
       </div>
       <div class="reel deck press-reel panel-content" data-r>
-        ${deck(PRESS.map(pressCard), {
-          count: PRESS.length,
-          label: '보도 · 인터뷰',
-          noun: '기사',
+        ${deck(STORIES.map(pressCard), {
+          count: STORIES.length,
+          label: '보도된 소식',
+          noun: '소식',
           stats: reelStats(scene.stats),
-          infos: PRESS.map(deckPressInfo),
+          infos: STORIES.map(deckPressInfo),
         })}
       </div>
     </div>`;

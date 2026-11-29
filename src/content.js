@@ -56,7 +56,10 @@ export const profile = {
   },
   // 지금 하는 일 — INFUTECH(2026 공학페스티벌 발표 자료 · 유통사 협약서 · 논문 상장, 본인 제공) 그대로.
   // AIT 2026 Best Paper는 팀원 논문(정익상 · 한우진 · 이완범) — 본인 수상으로 쓰지 않는다. 우수논문상은 공저(권용현 포함).
+  // show: false — 본인 요청(2026.11)으로 소개 장면의 '지금 · INFUTECH' 화면을 감춘다(소개는 두 화면). 기록은 남겨 두고,
+  // true로 바꾸면 세 번째 화면으로 돌아온다(beats.js). 링거폴대 프로젝트 페이지(/works/iot-iv-pole)는 그대로
   now: {
+    show: false,
     org: 'INFUTECH · 학생창업기업 인퓨테크',
     role: '대표자 · F/W · PCB 개발 총괄',
     product: 'INFU RETRO',
@@ -106,14 +109,14 @@ export const scenes = [
     code: 'PROLOGUE',
     label: 'About Me',
     chapter: ['01', '소개'],
-    // 이력서처럼 세 화면(소개 → 학력 · 기록 → 지금 · INFUTECH) — 스크롤 없이 한 화면씩(src/ui/beats.js).
+    // 이력서처럼 두 화면(소개 → 학력 · 기록) — 스크롤 없이 한 화면씩(src/ui/beats.js). '지금 · INFUTECH' 화면은 감춤(profile.now.show)
     // 성장 과정 · 보유 역량 · 미래 계획은 필름에 두지 않는다(따로 떨어진 발표 자료 yhkwon2004/wku_portfolio에서) — 필름은 프로젝트에 집중
     layout: 'beats',
     beats: 'profile',
     hold: 11,
     beatHold: 7, // 화면마다 머무는 초(자동 재생)
-    // 화면에는 세 화면(beats.js)이 저마다의 머리줄을 쓴다 — 이 값은 세 화면의 순서를 적어 둔 것
-    kicker: 'PROLOGUE — 소개 · 학력 · 지금',
+    // 화면에는 두 화면(beats.js)이 저마다의 머리줄을 쓴다 — 이 값은 화면의 순서를 적어 둔 것
+    kicker: 'PROLOGUE — 소개 · 학력',
     title: ['제약을 이해하고, 작은 실험으로', '해법을 검증합니다.'],
     titleKo: true,
   },
@@ -223,14 +226,14 @@ export const scenes = [
     layout: 'reel',
     hold: 12,
     press: true,
-    // 매체 셋: 원대신문 = 학보 · 원광대학교 = 대학 · 원광대학교 RISE사업단 = 사업단(press.json)
-    part: '학보 · 대학 · 사업단',
+    // 덱은 소식마다 한 장(press.js STORIES) — 원대신문 = 학보 인터뷰 · 원광대학교 · RISE사업단 = 대학 공식 기사 · 투데이안 · 대학저널 등 = 같은 소식을 실은 언론(press.json)
+    part: '학보 · 대학 · 언론',
     title: ['IN THE', 'PRESS'],
-    subtitle: '제가 쓰지 않은 기록 — 누르면 기사 원문으로',
+    subtitle: '제가 쓰지 않은 기록 — 소식마다 실린 곳까지',
+    // [기사 수, 매체 수] — 같은 매체의 기사 여럿은 한 곳
     stats: [
-      { value: `${pressData.length}건`, label: '공식 보도' },
-      // 카드의 '직접 소개' 칩과 같은 말(인터뷰 포함 — press.js isDirect)
-      { value: `${pressData.filter((a) => a.relation === '직접 소개' || a.relation === '인터뷰').length}건`, label: '직접 소개된 기사' },
+      { value: `${pressData.length}건`, label: '보도 기사' },
+      { value: `${new Set(pressData.map((a) => a.publisher)).size}곳`, label: '보도 매체' },
     ],
   },
   {
@@ -248,7 +251,7 @@ export const scenes = [
       { value: awardData.length, label: '수상 기록' }, // 수상 아카이브(/awards)와 같은 수
       { value: projectData.filter((p) => !p.hidden).length, label: '프로젝트' }, // 아카이브(/works)와 같은 수(숨긴 기록 제외)
       { value: profile.volunteer.hours, label: '봉사 시간' }, // 시간인증형 봉사(profile.volunteer)
-      { value: pressData.length, label: '공식 보도' },
+      { value: pressData.length, label: '보도 기사' },
     ],
     // 국가우수(이공계) 장학생 — 장학증서 그대로(profile.scholarship)
     honor: true,

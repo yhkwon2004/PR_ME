@@ -44,7 +44,9 @@
     { "source": "/present", "destination": "/", "permanent": false },
     { "source": "/growth", "destination": "/", "permanent": false },
     { "source": "/growth/:path*", "destination": "/", "permanent": false },
-    { "source": "/history", "destination": "/", "permanent": false }
+    { "source": "/history", "destination": "/", "permanent": false },
+    { "source": "/용어집", "destination": "/glossary", "permanent": false },
+    { "source": "/%EC%9A%A9%EC%96%B4%EC%A7%91", "destination": "/glossary", "permanent": false }
   ],
   "rewrites": [
     {
@@ -61,6 +63,10 @@
     },
     {
       "source": "/skills",
+      "destination": "/"
+    },
+    {
+      "source": "/glossary",
       "destination": "/"
     },
     {

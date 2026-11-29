@@ -9,7 +9,7 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ESC[c]);
 
 // 수식 안의 첨자 — 글자 그대로의 중괄호는 \{ \}로 적는다(첨자 묶음 {…}과 가르기 위해)
-const script = (s) =>
+export const script = (s) =>
   s
     .replace(/\\\{/g, '\u0001')
     .replace(/\\\}/g, '\u0002')
