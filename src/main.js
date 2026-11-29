@@ -36,6 +36,7 @@ import { createAudio } from './audio.js';
 import { createMood } from './ui/mood.js';
 import { createSite } from './pages/site.js';
 import { createGuide } from './ui/guide.js';
+import { onResize } from './core/schedule.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -49,7 +50,8 @@ function fitZoom() {
   else document.documentElement.style.removeProperty('--tz');
 }
 fitZoom();
-addEventListener('resize', fitZoom);
+// 창 크기 처리는 모두 core/schedule.js의 한 줄(그림마다 한 번)로 — 이것이 맨 먼저 등록된다
+onResize(fitZoom);
 const zoomOf = () => parseFloat(document.documentElement.style.getPropertyValue('--tz')) || 1;
 bindCardFx({ reducedMotion: reduced });
 const canvas = document.getElementById('gl');
@@ -94,7 +96,7 @@ function buildWorld() {
     director = new Director({ stage, actors, scenes, reducedMotion: reduced, onTransition });
     director.hitTargets = [drone.hit, ground.rover.hit, robotics.dog.hit, robotics.humanoid.hit, robotics.arm.hit, core.hit];
     let reframeTimer = 0;
-    addEventListener('resize', () => {
+    onResize(() => {
       clearTimeout(reframeTimer);
       reframeTimer = setTimeout(() => {
         director.reframe();
@@ -281,14 +283,18 @@ let warmed = false; // 셰이더 예열 여부(페이지로 바로 들어오면 
 const site = createSite({
   lightbox,
   reducedMotion: reduced,
+  onPop: () => hud.pop(), // 목차가 열려 있으면 뒤로 가기는 목차만 닫는다
   onOpen: () => {
-    pageCovered = true;
+    pageCovered = true; // 렌더 루프는 다음 그림에서 스스로 멈춘다(loop)
     video?.pause();
+    input.setFilm(false); // 페이지 스크롤은 휠을 기다리지 않는다(필름의 휠 넘김은 필름에서만)
+    audio.hold('page', true); // 가려진 필름의 잔향 · 메아리 처리도 재운다
     if (!started) $('boot').hidden = true;
   },
   // route.scene: 프로필(/about)처럼 필름의 한 장면으로 가는 주소
   onClose: (route) => {
     pageCovered = false;
+    audio.hold('page', false);
     if (route?.scene && started) goScene(route.scene, route.beat);
     if (!started) {
       if (route?.beat != null) pendingNav = { beat: route.beat };
@@ -297,15 +303,30 @@ const site = createSite({
         stage.renderer.compile(stage.scene, stage.camera);
         warmed = true;
       }
+      warmFilmFonts();
+      // 페이지로 바로 들어왔다면 부팅 화면을 채운 적이 없다 — 걷혀 올라가는 동안 보이는 모습은 다 불러온 부팅 화면 그대로
+      if (!bootRan) {
+        fillBoot();
+        $('boot').style.setProperty('--p', '1');
+        $('boot').classList.add('is-ready');
+      }
       $('boot').hidden = false;
       start(true);
-    } else if (scenes[director.index]?.id === 'ground') video?.play().catch(() => {});
+    } else {
+      input.setFilm(true);
+      if (scenes[director.index]?.id === 'ground') video?.play().catch(() => {});
+    }
+    wakeLoop(); // 커튼이 걷히기 전에 필름의 새 그림을 그려 둔다
+    setTimeout(syncSoundHint, 300);
     site.markFilm();
   },
 });
 
+// 화면 읽기 프로그램: 무대 전체(카드 글 · 세는 숫자)를 실시간으로 읽게 두지 않고, 장면 제목만 알린다
+const sceneStatus = $('scene-status');
 function onTransition(i, prev, duration) {
   elapsed = 0;
+  if (sceneStatus && scenes[i]) sceneStatus.textContent = `장면 ${i} / ${scenes.length - 1} — ${scenes[i].ko}`;
   // 카드 덱이 없는 장면에서는 분위기를 걷는다(덱이 있으면 아래 panels.go가 첫 카드로 맞춘다)
   if (!panels.panels[i]?.reel) mood.clear();
   // 끌어서 넘겼으면 끌려 올라가 있던 패널을 그 자리에서 이어 내보내고, 다음 장면을 더 빨리 들인다
@@ -389,7 +410,7 @@ function stepOrGo(dir, how, cardOnly = false) {
 }
 
 const pad2 = (n) => String(n).padStart(2, '0');
-createInput({
+const input = createInput({
   // 위아래로 끄는 동안 무엇으로 넘어갈지(다음 카드 · 다음 장면) — 넘어갈 것이 없으면 null
   pullLabel: (dir, how) => {
     if (!started) return null;
@@ -554,7 +575,28 @@ function fillBoot() {
   if (profile.roleKo && $('boot-role')) $('boot-role').textContent = profile.roleKo;
 }
 
+// 필름 전체(장면 글 · 덱 설명)에 쓰이는 한글 글꼴 조각을 미리 받아 둔다(기다리지는 않는다) — 장면에 처음 들어설 때 조각이 늦게 와
+// 글꼴이 바뀌며 화면 전체를 다시 배치하는(카드가 날아드는 도중 멈칫) 일이 없게. 필름 주소는 부팅 화면 동안, 페이지로 바로 들어왔으면
+// 필름으로 가려 할 때(닫기 · 메인 링크에 손이 가거나 · 닫을 때) — 페이지만 보는 방문자에게는 받게 하지 않는다
+let fontsWarmed = false;
+function warmFilmFonts() {
+  if (fontsWarmed) return;
+  fontsWarmed = true;
+  const root = $('stage');
+  if (root && document.fonts?.load) {
+    const text = root.textContent + [...root.querySelectorAll('template')].map((t) => t.content.textContent).join('');
+    document.fonts.load('16px "Pretendard Variable"', text).catch(() => {}); // 가변 글꼴이라 굵기마다 따로 받지 않는다
+  }
+}
+const filmIntent = (e) => {
+  if (!started && e.target.closest?.('#page [data-close], #page a[href="/"]')) warmFilmFonts();
+};
+document.addEventListener('pointerover', filmIntent, { passive: true });
+document.addEventListener('focusin', filmIntent);
+
+let bootRan = false;
 async function boot() {
+  bootRan = true;
   const state = $('boot-state');
   const t0 = performance.now();
   booting = true;
@@ -593,13 +635,7 @@ async function boot() {
 
   const tasks = [
     () => {
-      // 필름 전체(장면 글 · 덱 설명)에 쓰이는 한글 글꼴 조각을 부팅 화면 동안 미리 받아 둔다(기다리지는 않는다) —
-      // 장면에 처음 들어설 때 조각이 늦게 와 글꼴이 바뀌며 화면 전체를 다시 배치하는(카드가 날아드는 도중 멈칫) 일이 없게
-      const root = $('stage');
-      if (root && document.fonts?.load) {
-        const text = root.textContent + [...root.querySelectorAll('template')].map((t) => t.content.textContent).join('');
-        document.fonts.load('16px "Pretendard Variable"', text).catch(() => {}); // 가변 글꼴이라 굵기마다 따로 받지 않는다
-      }
+      warmFilmFonts();
       return Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
     },
     () => {
@@ -663,6 +699,7 @@ function start(withSound) {
   booting = false;
   audio.set(withSound);
   hud.setSound(withSound);
+  input.setFilm(!pageCovered);
   document.body.classList.add('is-started');
   leaveTl = splashUp($('boot'));
   // 느린 기기에서 프레임이 밀려도 부팅 화면이 오래 남지 않게(멈춰 둔 검증용 재생은 그대로)
@@ -864,7 +901,29 @@ let simTime = 0;
 let frozen = false;
 let acc3d = 0; // 3D를 건너뛴 프레임의 시간
 let last3d = 0;
+// 페이지가 필름을 덮고 있으면 그릴 것도, 움직일 것도 없다 — 그림 요청을 멈추고(페이지가 열린 동안 메인 스레드를 비운다),
+// 페이지를 닫으면(onClose) 다시 깨운다
+let loopOn = false;
+function wakeLoop() {
+  if (loopOn) return;
+  loopOn = true;
+  // 멈춰 있던 동안을 손을 쉰 시간으로 세지 않는다(돌아오자마자 끌기 안내가 뜨지 않게)
+  lastInput = Math.max(lastInput, performance.now() - 1000);
+  requestAnimationFrame(loop);
+}
+// 덱 안의 키보드 초점: 그림마다 무대를 뒤지지 않고 초점이 들어오고 나갈 때만 기억한다
+let deckFocusEl = null;
+$('stage').addEventListener('focusin', (e) => {
+  deckFocusEl = e.target.closest?.('.deck') && e.target.matches?.(':focus-visible') ? e.target : null;
+});
+$('stage').addEventListener('focusout', (e) => {
+  if (e.target === deckFocusEl) deckFocusEl = null;
+});
 function loop(now) {
+  if (pageCovered) {
+    loopOn = false;
+    return;
+  }
   requestAnimationFrame(loop);
   timer.update(now);
   const dt = Math.min(timer.getDelta(), 1 / 20);
@@ -878,7 +937,7 @@ function loop(now) {
     const s = scenes[director.index];
     if (s) {
       // 키보드 초점이 지금 장면의 덱 안에 있으면 자동 재생을 멈춘다(마우스 호버와 같게)
-      const deckFocus = !!panels.current?.querySelector('.deck :focus-visible');
+      const deckFocus = !!deckFocusEl && document.activeElement === deckFocusEl && !!panels.current?.contains(deckFocusEl);
       const busy = director.trans || lightbox.open || hud.indexOpen || hoverHold || touchHold || deckFocus || site.open;
       const hold = holdOf(director.index);
       if (auto && hold > 0 && !busy) {
@@ -946,11 +1005,19 @@ function trackLoop(dt) {
   panels.setLoopCenter(loopNow.x, loopNow.y);
 }
 
-requestAnimationFrame(loop);
-// /works 주소로 바로 들어오면 부팅 화면 없이 페이지를 연다 — 3D 무대는 필름을 열 때 만든다
+// /works · 프로젝트 · 슬라이드 주소로 바로 들어오면 부팅 화면 없이 페이지를 연다 — 3D 무대 · 부팅(셰이더 예열 · 필름 글꼴)은
+// 필름을 열 때(onClose) 만든다. 주소를 읽은 결과로 정한다(데이터 · 슬라이드 모듈을 기다리는 페이지도 3D를 먼저 만들지 않게)
+const deepPage = site.initial.name !== 'film';
+if (deepPage) {
+  pageCovered = true;
+  $('boot').hidden = true;
+}
 site.start(site.initial);
-if (!site.open) buildWorld();
-boot();
+if (!deepPage) {
+  buildWorld();
+  boot();
+  wakeLoop();
+}
 
 // 검증용 훅(?capture): 장면으로 즉시 이동하고 시뮬레이션을 빨리 감는다
 if (stage && new URLSearchParams(location.search).has('capture')) {
@@ -991,6 +1058,8 @@ if (stage && new URLSearchParams(location.search).has('capture')) {
 }
 
 document.addEventListener('visibilitychange', () => {
+  audio.hold('hidden', document.hidden); // 탭을 가리면 오디오 처리도 재운다(돌아오면 소리가 켜져 있을 때만 깨운다)
+  if (!document.hidden) setTimeout(syncSoundHint, 300);
   if (!video) return;
   if (document.hidden) video.pause();
   else if (scenes[director.index]?.id === 'ground') video.play().catch(() => {});

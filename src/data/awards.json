@@ -63,9 +63,11 @@
   "photo": "media/projects/legal-ai-platform/01.webp"
  },
  {
-  "date": "2024",
-  "contest": "제2회 미래자동차 SW 자율주행 경진대회 (산업통상자원부 주관)",
+  "date": "2024-08-16",
+  "contest": "제3회 미래형자동차 자율주행 SW경진대회 (산업통상자원부 주최)",
   "grade": "장려상",
+  "project": "av-competition",
+  "projectAward": "제3회 미래형자동차 자율주행 SW경진대회 · 장려상",
   "certs": []
  },
  {

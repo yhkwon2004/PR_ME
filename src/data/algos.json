@@ -1,0 +1,5607 @@
+{
+  "ai-detector": [
+    {
+      "title": "9개 특성 점수의 로지스틱 판정",
+      "en": "Logistic Fusion of Nine Normalised Forensic Scores with a Three-Band Decision Rule",
+      "lead": "이미지에서 뽑아 [0, 1]로 정규화한 9개 특성 점수에 가중치 w₁~w₉를 곱해 더하고 bias를 더한 logit을 시그모이드에 넣어 AI 생성 확률 P(AI)를 구한 뒤, LIKELY_REAL · UNCERTAIN · LIKELY_AI 세 단계로 판정합니다. Sobel 그라디언트 · ELA · DCT · PRNU · 생성 모델 흔적 · 메타데이터처럼 성격이 다른 단서를 확률 하나로 모으고, 0~35% 구간을 LIKELY_REAL로 읽습니다.",
+      "require": [
+        "특성 점수 $x = (x_1, …, x_9) ∈ [0, 1]^9$ — 추출 · 정규화를 마친 값",
+        "$x_1$ `traceScore` · $x_2$ `anisoScore` · $x_3$ `gradStdScore` — Sobel 그라디언트 · 공분산",
+        "$x_4$ `elaScore` — 재압축 오차 · $x_5$ `dctHighScore` — 고주파 에너지 · $x_6$ `prnu_kurtScore` — 센서 노이즈 첨도",
+        "$x_7$ `ganArtifactScore` · $x_8$ `diffusionScore` — 생성 모델 흔적 · $x_9$ `metadataScore` — EXIF · 소프트웨어 정보",
+        "가중치 $w = (w_1, …, w_9) ∈ ℝ^9$, bias $b ∈ ℝ$ — 값은 자료에 없음",
+        "경계 $θ_1 = 0.35$ (0~35% → `LIKELY_REAL`), $θ_2 ∈ (θ_1, 1)$ — $θ_2$ 값은 자료에 없음"
+      ],
+      "ensure": [
+        "logit $z = w·x + b ∈ ℝ$, 확률 $P(AI) = σ(z) ∈ (0, 1)$",
+        "판정 $B_k$, $k ∈ \\{0, 1, 2\\}$ — $B_0$ = `LIKELY_REAL`, $B_1$ = `UNCERTAIN`, $B_2$ = `LIKELY_AI`",
+        "성질: $θ_1 < θ_2$이므로 $[P ≥ θ_2] ≤ [P > θ_1]$ — $k$는 넘은 경계 수이고, 세 구간은 겹치지 않으면서 $[0, 1]$을 모두 덮음",
+        "비용: 이미지 한 장에 곱-누산 9번 · exp 1번, $O(d)$, $d = 9$ — $n$장은 행렬곱 한 번"
+      ],
+      "eqs": [
+        {
+          "m": "$z = ∑_{i=1}^{9} w_i x_i + b$",
+          "label": "logit (선형 결합)"
+        },
+        {
+          "m": "$P(AI) = σ(z) = 1 / (1 + e^{−z})$",
+          "label": "시그모이드"
+        },
+        {
+          "m": "$B(P) = B_0$ ($0 ≤ P ≤ θ_1$),  $B_1$ ($θ_1 < P < θ_2$),  $B_2$ ($P ≥ θ_2$)",
+          "label": "3단계 판정"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**function** σ($z$)",
+          "i": 0,
+          "c": "식 (2), exp가 넘치지 않는 꼴"
+        },
+        {
+          "t": "$e ← exp(−|z|)$",
+          "i": 1,
+          "c": "$0 < e ≤ 1$"
+        },
+        {
+          "t": "**if** $z ≥ 0$ **then return** $1 / (1 + e)$",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**return** $e / (1 + e)$",
+          "i": 1,
+          "c": "$= e^{z} / (1 + e^{z})$"
+        },
+        {
+          "t": "**procedure** Decide($x$, $w$, $b$; $θ_1$, $θ_2$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**if** $x ∉ [0, 1]^9$ **or not** $0 < θ_1 < θ_2 < 1$ **then error**",
+          "i": 1,
+          "c": "정규화된 점수만 받음"
+        },
+        {
+          "t": "$z ← b$",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for** $i ← 1$ **to** $9$ **do**",
+          "i": 1,
+          "c": "코드는 행렬곱 $x·w$ 한 번"
+        },
+        {
+          "t": "$z ← z + w_i x_i$",
+          "i": 2,
+          "c": "식 (1)"
+        },
+        {
+          "t": "$P ← σ(z)$",
+          "i": 1,
+          "c": "식 (2), $P(AI)$"
+        },
+        {
+          "t": "$k ← [P > θ_1] + [P ≥ θ_2]$",
+          "i": 1,
+          "c": "식 (3), 넘은 경계 수"
+        },
+        {
+          "t": "**return** $(z, P, B_k)$",
+          "i": 1,
+          "c": "$P ≤ θ_1$이면 `LIKELY_REAL`"
+        }
+      ],
+      "note": "예시 값 · 합성 데이터 — 가중치 w₁~w₉ · bias와 UNCERTAIN/LIKELY_AI 경계 θ₂는 자료에 없어 알고리즘에서는 기호로 두고, 데모만 w₁ = … = w₉ = 1, b = −4.5, θ₂ = 0.65를 예시 값으로 씁니다. 가중치를 모두 같게 둔 것은 점수 사이 중요도에 대해 아무것도 주장하지 않으려는 선택입니다. 35% 경계를 LIKELY_REAL에 넣는 것(P ≤ θ₁)과 CONFIRMED_AI를 따로 가르지 않는 것도 이 구현의 선택입니다. 9개 점수를 만드는 특성 추출 · 정규화는 자료에 정확한 식이 없어 구현하지 않았고, 출력의 특성 벡터는 합성 예시입니다. 이 코드는 탐지 정확도를 평가하지 않습니다.",
+      "code": {
+        "file": "logit_detector.py",
+        "href": "/code/ai-detector/logit_detector.py",
+        "lang": "Python",
+        "title": "식 (1)~(3) — 입력 검사, overflow 없는 시그모이드, 넘은 경계 수로 정하는 3단계 판정",
+        "rows": [
+          {
+            "n": 97,
+            "t": "def sigmoid(z):"
+          },
+          {
+            "n": 98,
+            "t": "    \"\"\"식 (2) σ(z) = 1 / (1 + e^(−z)) — |z|가 커도 exp가 넘치지 않는 꼴.\"\"\""
+          },
+          {
+            "n": 99,
+            "t": "    z = np.asarray(z, dtype=float)"
+          },
+          {
+            "n": 100,
+            "t": "    e = np.exp(-np.abs(z))                    # 0 < e ≤ 1"
+          },
+          {
+            "n": 101,
+            "t": "    return np.where(z >= 0, 1.0 / (1.0 + e), e / (1.0 + e))"
+          },
+          {
+            "n": 102,
+            "t": ""
+          },
+          {
+            "n": 103,
+            "t": ""
+          },
+          {
+            "n": 104,
+            "t": "def logit(x, w, b):"
+          },
+          {
+            "n": 105,
+            "t": "    \"\"\"식 (1) z = Σ w_i·x_i + b.  x: (9,) 또는 (n, 9) — 이미지 n장.\"\"\""
+          },
+          {
+            "n": 106,
+            "t": "    x, w, b = check_inputs(x, w, b)           # x ∉ [0, 1]^9 이면 거부"
+          },
+          {
+            "n": 107,
+            "t": "    return x @ w + b                          # 이미지당 곱-누산 9번"
+          },
+          {
+            "n": 108,
+            "t": ""
+          },
+          {
+            "n": 109,
+            "t": ""
+          },
+          {
+            "n": 110,
+            "t": "def band_index(p, theta_1=THETA_REAL, theta_2=THETA_AI):"
+          },
+          {
+            "n": 111,
+            "t": "    \"\"\"식 (3) k = [P > θ_1] + [P ≥ θ_2] — 넘은 경계 수, 판정은 BANDS[k].\"\"\""
+          },
+          {
+            "n": 112,
+            "t": "    check_thresholds(theta_1, theta_2)"
+          },
+          {
+            "n": 113,
+            "t": "    p = check_probability(p)                  # NaN · [0, 1] 밖이면 거부"
+          },
+          {
+            "n": 114,
+            "t": "    return (p > theta_1).astype(int) + (p >= theta_2).astype(int)"
+          },
+          {
+            "n": 115,
+            "t": ""
+          },
+          {
+            "n": 116,
+            "t": ""
+          },
+          {
+            "n": 117,
+            "t": "def decide(x, w, b, theta_1=THETA_REAL, theta_2=THETA_AI):"
+          },
+          {
+            "n": 118,
+            "t": "    \"\"\"판정: (z, P(AI), 판정 이름). 0 ≤ P ≤ θ_1(35%) → LIKELY_REAL.\"\"\""
+          },
+          {
+            "n": 119,
+            "t": "    z = logit(x, w, b)"
+          },
+          {
+            "n": 120,
+            "t": "    p = sigmoid(z)"
+          },
+          {
+            "n": 121,
+            "t": "    k = band_index(p, theta_1, theta_2)"
+          },
+          {
+            "n": 122,
+            "t": "    return z, p, np.asarray(BANDS)[k]"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 logit_detector.py",
+        "title": "합성 예시 특성 벡터 하나의 판정 과정 — w · b · θ₂는 예시 값",
+        "section": "decision",
+        "rows": [
+          "[예시] 합성 특성 벡터 x — 실제 이미지에서 뽑은 값 아님",
+          "w_1 = … = w_9 = 1, b = -4.5 — 예시 값 (자료에 없음)",
+          "x_1 traceScore       0.46   x_2 anisoScore       0.38",
+          "x_3 gradStdScore     0.52   x_4 elaScore         0.31",
+          "x_5 dctHighScore     0.44   x_6 prnu_kurtScore   0.57",
+          "x_7 ganArtifactScore 0.36   x_8 diffusionScore   0.41",
+          "x_9 metadataScore    0.10",
+          "z = Σ w_i·x_i + b = 3.5500 - 4.5000 = -0.9500",
+          "P(AI) = σ(z) = 0.2789  →  P ≤ θ_1",
+          "판정 LIKELY_REAL  (θ_1 = 0.35 문서 값 · θ_2 = 0.65 예시 값)"
+        ]
+      }
+    },
+    {
+      "title": "logit 영역 판정과 경계 초평면",
+      "en": "Exp-Free Decision in the Logit Domain and Parallel Separating Hyperplanes",
+      "lead": "시그모이드는 순증가 함수라서 확률 경계 θ₁ · θ₂를 logit 경계 t₁ · t₂로 한 번 바꿔 두면, 이미지마다 exp를 계산하지 않고 z와 두 상수만 비교해도 같은 판정이 나옵니다. 이렇게 보면 세 판정 구간은 특성 공간 [0, 1]⁹을 법선이 같은 두 초평면으로 나눈 띠이고, 이 구현은 두 판정이 일치함을 테스트로 확인합니다.",
+      "require": [
+        "특성 점수 $x ∈ [0, 1]^9$, 가중치 $w ∈ ℝ^9$, bias $b$ — Algorithm 1과 같음",
+        "확률 경계 $0 < θ_1 < θ_2 < 1$ ($θ_1 = 0.35$)"
+      ],
+      "ensure": [
+        "판정 $B_k$ — Algorithm 1과 같은 $k$를 exp 없이 비교 2번으로",
+        "명제 1: $σ$가 순증가이므로 실수 연산에서 모든 $x$에 대해 이 $k$는 Algorithm 1의 $k$와 같다 — 식 (5)",
+        "명제 2: 모든 $w_i ≥ 0$이면 어느 $x_i$를 올려도 $k$는 줄지 않는다 (단조성)",
+        "$w ≠ 0$이면 $H_1$ · $H_2$는 법선 $w$가 같은 평행 초평면 — 우변 차 $c_2 − c_1 = t_2 − t_1$은 $b$와 무관, 거리는 $(t_2 − t_1) / ‖w‖$; $B_1$ = `UNCERTAIN`은 그 사이의 띠",
+        "비용: 이미지 한 장에 곱-누산 9번 · 비교 2번, $t_k$는 호출마다 log 2번"
+      ],
+      "eqs": [
+        {
+          "m": "$t_k = σ^{−1}(θ_k) = ln(θ_k / (1 − θ_k))$,  $k ∈ \\{1, 2\\}$",
+          "label": "logit 경계"
+        },
+        {
+          "m": "$P ≤ θ_1 ⇔ z ≤ t_1$,  $P ≥ θ_2 ⇔ z ≥ t_2$",
+          "label": "판정 등가 (σ 순증가)"
+        },
+        {
+          "m": "$H_k = \\{x ∈ [0, 1]^9 : w·x = c_k\\}$,  $c_k = t_k − b$",
+          "label": "경계 초평면"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** DecideByLogit($x$, $w$, $b$; $θ_1$, $θ_2$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**if** **not** $0 < θ_1 < θ_2 < 1$ **then error**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for** $j ← 1$ **to** $2$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "$t_j ← ln(θ_j / (1 − θ_j))$",
+          "i": 2,
+          "c": "식 (4), $x$와 무관한 상수"
+        },
+        {
+          "t": "$z ← w·x + b$",
+          "i": 1,
+          "c": "식 (1), $x ∈ [0, 1]^9$ 검사 포함"
+        },
+        {
+          "t": "$k ← [z > t_1] + [z ≥ t_2]$",
+          "i": 1,
+          "c": "식 (5), exp 없이 식 (3)과 같은 $k$"
+        },
+        {
+          "t": "**return** $B_k$",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**function** BoundaryLevels($b$; $θ_1$, $θ_2$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**return** $(t_1 − b, t_2 − b)$",
+          "i": 1,
+          "c": "식 (6), $H_k$의 우변 $c_k$"
+        }
+      ],
+      "note": "이 구현의 분석 · 예시 값 — 식 (4)~(6)과 logit 영역 판정은 문서의 판정식(식 1~3)에서 수학적으로 따라 나오는 성질을 코드와 테스트로 보인 것이며, 원 서비스가 이렇게 계산했다는 기록은 없습니다. t₁ = ln(0.35/0.65)는 문서의 35% 경계에서 나온 값이고, t₂와 c₁ · c₂는 예시 값 θ₂ = 0.65 · w_i = 1 · b = −4.5에서 나온 수입니다. 실수 연산에서는 두 판정이 정확히 같지만, 부동소수에서는 z가 t_k에서 몇 ulp 안이면 반올림으로 갈릴 수 있어 테스트는 |z − t_k| ≤ 10⁻⁹인 점을 뺍니다.",
+      "code": {
+        "file": "logit_detector.py",
+        "href": "/code/ai-detector/logit_detector.py",
+        "lang": "Python",
+        "title": "식 (4)~(6) — logit 경계, exp 없는 판정, 경계 초평면의 우변",
+        "rows": [
+          {
+            "n": 128,
+            "t": "def prob_to_logit(theta):"
+          },
+          {
+            "n": 129,
+            "t": "    \"\"\"식 (4) t = σ⁻¹(θ) = ln(θ / (1 − θ)),  0 < θ < 1.\"\"\""
+          },
+          {
+            "n": 130,
+            "t": "    if not 0.0 < theta < 1.0:"
+          },
+          {
+            "n": 131,
+            "t": "        raise ValueError(\"확률 경계는 0과 1 사이여야 합니다\")"
+          },
+          {
+            "n": 132,
+            "t": "    return math.log(theta / (1.0 - theta))"
+          },
+          {
+            "n": 133,
+            "t": ""
+          },
+          {
+            "n": 134,
+            "t": ""
+          },
+          {
+            "n": 135,
+            "t": "def decide_by_logit(x, w, b, theta_1=THETA_REAL, theta_2=THETA_AI):"
+          },
+          {
+            "n": 136,
+            "t": "    \"\"\"식 (5) σ가 순증가 → P 대신 z를 t_k와 비교, exp 없이 같은 판정.\"\"\""
+          },
+          {
+            "n": 137,
+            "t": "    check_thresholds(theta_1, theta_2)"
+          },
+          {
+            "n": 138,
+            "t": "    t1, t2 = prob_to_logit(theta_1), prob_to_logit(theta_2)  # x와 무관"
+          },
+          {
+            "n": 139,
+            "t": "    z = logit(x, w, b)                                        # 식 (1)"
+          },
+          {
+            "n": 140,
+            "t": "    k = (z > t1).astype(int) + (z >= t2).astype(int)          # 식 (5)"
+          },
+          {
+            "n": 141,
+            "t": "    return np.asarray(BANDS)[k]"
+          },
+          {
+            "n": 142,
+            "t": ""
+          },
+          {
+            "n": 143,
+            "t": ""
+          },
+          {
+            "n": 144,
+            "t": "def boundary_levels(b, theta_1=THETA_REAL, theta_2=THETA_AI):"
+          },
+          {
+            "n": 145,
+            "t": "    \"\"\"식 (6) 경계 초평면 H_k: w·x = c_k 의 우변 c_k = t_k − b (k = 1, 2)."
+          },
+          {
+            "n": 146,
+            "t": ""
+          },
+          {
+            "n": 147,
+            "t": "    두 초평면은 법선 w가 같아 평행하고, UNCERTAIN은 그 사이의 띠다."
+          },
+          {
+            "n": 148,
+            "t": "    \"\"\""
+          },
+          {
+            "n": 149,
+            "t": "    check_thresholds(theta_1, theta_2)"
+          },
+          {
+            "n": 150,
+            "t": "    return tuple(prob_to_logit(t) - float(b) for t in (theta_1, theta_2))"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 logit_detector.py",
+        "title": "같은 합성 예시 벡터를 logit 영역에서 판정 — 확률 영역과 같은 결과, t₂ · c_k는 예시 값에서 나온 수",
+        "section": "logit",
+        "rows": [
+          "[예시] 같은 합성 벡터를 logit 영역에서 판정 — exp 없이",
+          "t_1 = ln(θ_1/(1−θ_1)) = -0.6190   θ_1 = 0.35 (문서)",
+          "t_2 = ln(θ_2/(1−θ_2)) = +0.6190   θ_2 = 0.65 (예시 값)",
+          "z = -0.9500  →  z ≤ t_1  →  LIKELY_REAL",
+          "decision 구간의 판정과 같음: 예",
+          "초평면 H_k: Σ w_i·x_i = c_k,  c_k = t_k − b  (w, b 예시 값)",
+          "c_1 = 3.8810   c_2 = 5.1190",
+          "예시 Σ w_i·x_i = 3.5500  →  Σ ≤ c_1  →  H_1의 LIKELY_REAL 쪽"
+        ]
+      }
+    }
+  ],
+  "airsim-driving": [
+    {
+      "title": "End-to-End 실시간 조향 제어 루프",
+      "en": "A Real-Time End-to-End Steering Loop with an Injected Simulator Client and Model",
+      "lead": "test.py의 Road 클래스가 하던 흐름 — 시뮬레이터 접속, API 제어 모드, 프레임마다 화면 수신과 한 장짜리 추론, 가속은 고정한 채 조향만 전달 — 을 drive() 함수로 다시 썼습니다. 클라이언트와 조향 모델을 인자로 주입해, 같은 루프를 airsim 대신 Mock 클라이언트와 모델 대역으로 돌려 호출 순서와 명령 불변식을 검사합니다.",
+      "require": [
+        "시뮬레이터 클라이언트 `client` — AirSim `CarClient`의 `confirmConnection` · `enableApiControl` · `simGetImages` · `setCarControls` · `simGetCollisionInfo`",
+        "조향 모델 $f_{θ}$ — 프레임 1장짜리 배치를 받아 출력의 첫 값 $[·]_1$을 조향으로 읽음 (원 프로젝트: `model-010.keras`, 구조 · 입력 크기는 자료에 없음)",
+        "비압축 이미지 요청 $q$, 최대 프레임 수 $K$, 가속 $a = 0.3$, 브레이크 $β = 0$; 명령 $u$ = (throttle, steering, brake)"
+      ],
+      "ensure": [
+        "조향 열 $δ_0, …, δ_{n−1}$ ($n ≤ K$)과 충돌 여부 $c ∈ \\{0, 1\\}$; $c = 0$이면 $n = K$",
+        "불변식: 보낸 주행 명령 $u_0, …, u_{n−1}$은 모두 throttle $= a$, brake $= β$, $|δ_k| ≤ 1$ — steering만 프레임마다 다시 계산하고, NaN 출력은 보내지 않음",
+        "반환하면 추론 횟수 = 프레임 수 $n$ (1/1 배치 한 번씩); 반환 · 예외 어느 쪽이든 마지막 명령은 안전 정지 1개",
+        "프레임당 비용: 화면 수신 $O(h w n_c)$ + 추론 1회 — 버퍼 복원(`frombuffer` · `reshape`)은 복사 없는 view"
+      ],
+      "eqs": [
+        {
+          "m": "$I_k = reshape(b_k; h, w, n_c)$,  $n_c = |b_k| / (h · w)$",
+          "label": "프레임 복원"
+        },
+        {
+          "m": "$δ_k = clip([f_{θ}(I_k)]_1, −1, 1)$,  $u_k = (a, δ_k, β) = (0.3, δ_k, 0)$",
+          "label": "조향 명령"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** Drive(`client`, $f_{θ}$, $q$, $K$)",
+          "i": 0,
+          "c": "test.py 제어 흐름을 다시 씀"
+        },
+        {
+          "t": "`client.confirmConnection()`",
+          "i": 1,
+          "c": "연결 확인"
+        },
+        {
+          "t": "`client.enableApiControl(True)`",
+          "i": 1,
+          "c": "HUD ‘Control Mode: API’"
+        },
+        {
+          "t": "$u$ ← CarControls(throttle $= a$, brake $= β$)",
+          "i": 1,
+          "c": "$a = 0.3$, $β = 0$ 고정"
+        },
+        {
+          "t": "**for** $k ← 0$ **to** $K − 1$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "$r$ ← `client.simGetImages([q])[0]`",
+          "i": 2,
+          "c": "화면 수신 `get_screen_rgb`"
+        },
+        {
+          "t": "$I_k$ ← reshape($b_k$; $h$, $w$, $n_c$)",
+          "i": 2,
+          "c": "$b_k$ = `r.image_data_uint8`, 식 (1)"
+        },
+        {
+          "t": "$δ_k$ ← clip($[f_{θ}(I_k)]_1$, −1, 1)",
+          "i": 2,
+          "c": "1/1 배치 추론 한 번, 식 (2)"
+        },
+        {
+          "t": "**if** $δ_k$ = NaN **then** 예외",
+          "i": 2,
+          "c": "clip은 NaN을 거르지 못함 — 보내지 않음"
+        },
+        {
+          "t": "$u$.steering ← $δ_k$;  `client.setCarControls(u)`",
+          "i": 2,
+          "c": "조향만 갱신"
+        },
+        {
+          "t": "**if** `client.simGetCollisionInfo().has_collided` **then**",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "**return** $(δ_0, …, δ_k)$, $c = 1$",
+          "i": 3,
+          "c": "충돌 → 중단"
+        },
+        {
+          "t": "**return** $(δ_0, …, δ_{K−1})$, $c = 0$",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**finally** CarControls(throttle $= 0$, brake $= 1$) 전송",
+          "i": 1,
+          "c": "반환 · 예외 모두 — 안전 정지(이 구현)"
+        }
+      ],
+      "note": "Mock · 예시 값 · 합성 데이터 — airsim 패키지와 원 모델(model-010.keras)은 쓰지 않았습니다. AirSim Python API의 이름을 그대로 쓴 FakeCarClient(합성 도로 · 운동학적 자전거 모델 차량)와, 화면 속 도로 중심이 화면 가운데서 벗어난 정도로 조향을 내는 모델 대역(LaneCentreMock)으로 실행했으며, 모델 대역은 원 Keras 모델의 구조가 아닙니다(구조 · 입력 크기 · 전처리는 자료에 없음). 출력 첫 값을 조향으로 읽기, [−1, 1] 클립과 NaN 거부, 충돌 시 중단, 종료 시 안전 정지는 이 구현의 선택이고, K = 450 프레임 · 화면 40×64 · 도로 모양은 예시 값입니다. 결과의 e_k는 Mock이 잰 도로 중심 횡오차(오른쪽 +)입니다.",
+      "code": {
+        "file": "drive_loop.py",
+        "href": "/code/airsim-driving/drive_loop.py",
+        "lang": "Python",
+        "title": "get_screen_rgb() · drive() — 버퍼 복원, 1/1 배치 추론, 조향만 갱신",
+        "rows": [
+          {
+            "n": 95,
+            "t": "def get_screen_rgb(client, request):"
+          },
+          {
+            "n": 96,
+            "t": "    \"\"\"식 (1): simGetImages → image_data_uint8 → (h, w, n_c) 배열.\"\"\""
+          },
+          {
+            "n": 97,
+            "t": "    r = client.simGetImages([request])[0]           # 카메라 응답 1장"
+          },
+          {
+            "n": 98,
+            "t": "    b = np.frombuffer(r.image_data_uint8, dtype=np.uint8)"
+          },
+          {
+            "n": 99,
+            "t": "    return b.reshape(r.height, r.width, -1)         # n_c = |b|/(hw), view"
+          },
+          {
+            "n": 100,
+            "t": ""
+          },
+          {
+            "n": 101,
+            "t": ""
+          },
+          {
+            "n": 102,
+            "t": "def drive(client, model, request, n_steps, controls=CarControls):"
+          },
+          {
+            "n": 103,
+            "t": "    \"\"\"Algorithm 1 → (조향 열 [δ_0, …, δ_{n−1}], 충돌 여부 c).\"\"\""
+          },
+          {
+            "n": 104,
+            "t": "    client.confirmConnection()                      # 연결 확인"
+          },
+          {
+            "n": 105,
+            "t": "    client.enableApiControl(True)                   # Control Mode: API"
+          },
+          {
+            "n": 106,
+            "t": "    u, steer = controls(throttle=THROTTLE, brake=BRAKE), []  # a, β 고정"
+          },
+          {
+            "n": 107,
+            "t": "    try:"
+          },
+          {
+            "n": 108,
+            "t": "        for _ in range(n_steps):"
+          },
+          {
+            "n": 109,
+            "t": "            frame = get_screen_rgb(client, request)"
+          },
+          {
+            "n": 110,
+            "t": "            y = model.predict(frame[np.newaxis])    # 1/1 배치 추론"
+          },
+          {
+            "n": 111,
+            "t": "            u.steering = float(np.clip(np.ravel(y)[0], -1.0, 1.0))"
+          },
+          {
+            "n": 112,
+            "t": "            if np.isnan(u.steering):                # clip은 NaN을 못 거름"
+          },
+          {
+            "n": 113,
+            "t": "                raise ValueError(\"모델 출력이 NaN — 명령을 보내지 않음\")"
+          },
+          {
+            "n": 114,
+            "t": "            client.setCarControls(u)                # 식 (2): 조향만 갱신"
+          },
+          {
+            "n": 115,
+            "t": "            steer.append(u.steering)"
+          },
+          {
+            "n": 116,
+            "t": "            if client.simGetCollisionInfo().has_collided:"
+          },
+          {
+            "n": 117,
+            "t": "                return steer, True                  # 충돌 → 중단"
+          },
+          {
+            "n": 118,
+            "t": "        return steer, False"
+          },
+          {
+            "n": 119,
+            "t": "    finally:                                        # 안전 정지 (이 구현)"
+          },
+          {
+            "n": 120,
+            "t": "        client.setCarControls(controls(throttle=0.0, brake=1.0))"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 drive_loop.py",
+        "title": "Mock 클라이언트 · 모델 대역으로 돌린 루프 — 호출 순서, 프레임별 명령, 불변식 검사",
+        "section": "loop",
+        "rows": [
+          "Mock 클라이언트 · 모델 대역 · 합성 도로 (실측 아님)",
+          "준비 confirmConnection → enableApiControl(True)",
+          "반복 ×450 simGetImages → setCarControls → simGetCollisionInfo",
+          "버퍼 7680 B → reshape(40, 64, 3) → predict (1, 40, 64, 3)",
+          "   k     δ_k  throttle  brake  e_k [m]  구간",
+          "  83  +0.434      0.30   0.00    +0.21  우회전",
+          " 212  -0.375      0.30   0.00    -0.12  좌회전",
+          " 314  -0.199      0.30   0.00    -0.12  S자(좌)",
+          " 362  +0.196      0.30   0.00    +0.29  S자(우)",
+          " 449  -0.009      0.30   0.00    -0.01  직진",
+          "프레임 450장 · predict 450회 · 충돌 없음 · 끝에 안전 정지",
+          "명령 450개 모두 throttle 0.3 · brake 0, steering 값 200가지"
+        ]
+      }
+    },
+    {
+      "title": "충돌 평가 프로토콜",
+      "en": "An N-Episode Collision-Count Evaluation Protocol",
+      "lead": "페이지의 평가 기준 — 안정적 주행 환경에서 10회 동작시켜 충돌 횟수를 센다 — 을 절차로 적었습니다. 주행마다 reset()으로 시작 조건을 되돌린 뒤 Algorithm 1을 한 번씩 불러(reset 뒤 꺼진 API 제어는 Algorithm 1이 다시 켭니다), 앞 주행의 상태가 다음 주행으로 넘어가지 않게 합니다.",
+      "require": [
+        "클라이언트 `client` (`reset()` 포함), 조향 모델 $f_{θ}$, 이미지 요청 $q$",
+        "주행 횟수 $N = 10$, 주행당 최대 프레임 $K$",
+        "$χ_{j,k} ∈ \\{0, 1\\}$: 주행 $j$의 프레임 $k$ 명령 뒤 `has_collided` ($0 ≤ k < n_j$)"
+      ],
+      "ensure": [
+        "충돌 횟수 $C ∈ \\{0, 1, …, N\\}$, 주행별 충돌 $c_j ∈ \\{0, 1\\}$와 프레임 수 $n_j ≤ K$",
+        "$c_j = 0$이면 $n_j = K$ (끝까지 주행), $c_j = 1$이면 $n_j$번째 프레임에서 충돌이 보고되어 멈춤",
+        "Algorithm 1을 정확히 $N$번, 매번 `reset()` 바로 뒤에 호출 — 전체 프레임 $∑_j n_j ≤ N K$"
+      ],
+      "eqs": [
+        {
+          "m": "$C = ∑_{j=1}^{N} c_j$,  $c_j = max_k χ_{j,k}$ ($0 ≤ k < n_j$),  $N = 10$",
+          "label": "충돌 횟수"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** EvaluateCollisions(`client`, $f_{θ}$, $q$, $N$, $K$)",
+          "i": 0,
+          "c": "평가 기준: 10회 동작 중 충돌 횟수"
+        },
+        {
+          "t": "**for** $j ← 1$ **to** $N$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "`client.reset()`",
+          "i": 2,
+          "c": "시작 조건으로 — API 제어는 꺼짐"
+        },
+        {
+          "t": "$(δ, c_j)$ ← Drive(`client`, $f_{θ}$, $q$, $K$)",
+          "i": 2,
+          "c": "Algorithm 1 — API 제어를 다시 켬"
+        },
+        {
+          "t": "$n_j ← |δ|$",
+          "i": 2,
+          "c": "$n_j ≤ K$"
+        },
+        {
+          "t": "$C ← ∑_{j=1}^{N} c_j$",
+          "i": 1,
+          "c": "식 (3)"
+        },
+        {
+          "t": "**return** $C$, $(c_1, …, c_N)$, $(n_1, …, n_N)$",
+          "i": 1,
+          "c": "$0 ≤ C ≤ N$ 검사 뒤"
+        }
+      ],
+      "note": "Mock · 합성 데이터 — 실행 결과는 합성 도로에서 모델 대역(LaneCentreMock)과 직진 고정 대조군(조향 0)을 같은 시작 자세 10개로 돌려, 절차가 충돌을 제대로 세는지만 보인 것입니다. 원 프로젝트의 기록(충돌 약 3회 → 1회 이하)과는 무관합니다. 원 평가에서 충돌을 어떻게 판정했는지와 ‘안정적 주행 환경’의 조건은 자료에 없어, simGetCollisionInfo() 판정 · 주행 사이 reset() · 시작 자세 흔들림(횡오차 ±0.6 m, 방향 ±6°, seed 0)은 이 구현의 예시입니다.",
+      "code": {
+        "file": "drive_loop.py",
+        "href": "/code/airsim-driving/drive_loop.py",
+        "lang": "Python",
+        "title": "evaluate_collisions() — 주행마다 reset() 뒤 Algorithm 1, 충돌 수 C",
+        "rows": [
+          {
+            "n": 126,
+            "t": "def evaluate_collisions(client, model, request, n_runs=N_RUNS,"
+          },
+          {
+            "n": 127,
+            "t": "                        n_steps=K_STEPS, controls=CarControls):"
+          },
+          {
+            "n": 128,
+            "t": "    \"\"\"Algorithm 2 → (충돌 횟수 C, 주행별 c_j, 주행별 프레임 n_j)."
+          },
+          {
+            "n": 129,
+            "t": ""
+          },
+          {
+            "n": 130,
+            "t": "    주행마다 reset()으로 시작 조건을 되돌린 뒤 Algorithm 1을 한 번 부른다."
+          },
+          {
+            "n": 131,
+            "t": "    AirSim reset() 뒤에는 API 제어를 다시 켜야 하며, drive()가 켠다."
+          },
+          {
+            "n": 132,
+            "t": "    \"\"\""
+          },
+          {
+            "n": 133,
+            "t": "    flags, frames = [], []"
+          },
+          {
+            "n": 134,
+            "t": "    for _ in range(n_runs):"
+          },
+          {
+            "n": 135,
+            "t": "        client.reset()                              # 주행 j 시작"
+          },
+          {
+            "n": 136,
+            "t": "        steer, collided = drive(client, model, request, n_steps, controls)"
+          },
+          {
+            "n": 137,
+            "t": "        flags.append(int(collided))                 # c_j ∈ {0, 1}"
+          },
+          {
+            "n": 138,
+            "t": "        frames.append(len(steer))                   # n_j ≤ K"
+          },
+          {
+            "n": 139,
+            "t": "    C = sum(flags)                                  # 식 (3)"
+          },
+          {
+            "n": 140,
+            "t": "    assert 0 <= C <= n_runs and all(n <= n_steps for n in frames)"
+          },
+          {
+            "n": 141,
+            "t": "    return C, flags, frames"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 drive_loop.py",
+        "title": "Mock 정책 두 개로 절차만 시연 — 원 프로젝트 결과 아님",
+        "section": "protocol",
+        "rows": [
+          "Mock 정책 2개 · 합성 도로 · N = 10 (원 프로젝트 결과 아님)",
+          "시작 자세 10개 (예시 · seed 0): |e_0| ≤ 0.6 m, |Δψ_0| ≤ 6°",
+          "[A] 모델 대역 LaneCentreMock",
+          "    c_j  0 0 0 0 0 0 0 0 0 0   C = 0 / 10",
+          "    n_j  450 450 450 450 450 450 450 450 450 450",
+          "[B] 직진 고정 대조군 ZeroSteerMock (δ ≡ 0)",
+          "    c_j  1 1 1 1 1 1 1 1 1 1   C = 10 / 10",
+          "    n_j   87  75  76  71  91  91  88  82  80  84",
+          "정책마다 reset() 10회 · Algorithm 1 10회",
+          "두 정책의 시작 자세 같음"
+        ]
+      }
+    }
+  ],
+  "factline": [
+    {
+      "title": "사건 블록 점검 — 육하원칙 빈 칸 · 위험 표현",
+      "en": "Rule-Based Detection of Six-W Gaps and Risk Phrases in Per-Action Incident Blocks",
+      "lead": "보고서를 만들기 전, 행위 단위로 나뉜 사건 블록마다 육하원칙 여섯 항목 중 빈 칸을 찾고, 진술 글에서 단정이나 의도 판단으로 읽힐 수 있는 고정 7구절을 처음 나온 순서대로 짚습니다. 고칠 방향도 구절마다 정해 둔 문안을 그대로 내므로, 점검은 판단하거나 새 사실을 만들지 않습니다.",
+      "require": [
+        "사건 블록 열 $E = (e_1, …, e_n)$ — 행위 단위, 입력 순",
+        "블록 값: 시각 $t(e)$, 대략 시간 글 $a(e)$, 장소/매체 $ℓ(e)$, 행위자 $u(e)$, 행위, 피해 내용, 증거 ID 집합 $V(e)$, 원문 $raw(e)$, 요약 $desc(e)$",
+        "육하원칙 항목 $F$ = (언제, 어디서, 누가, 무엇을/어떻게, 피해 내용, 증거)",
+        "위험 구절 $K$ = (항상, 계속, 매번, 모두, 분명히, 고의로, 악의적으로)와 구절별 고정 문안 $s_k$"
+      ],
+      "ensure": [
+        "빈 칸 목록 $G$ — 사건은 입력 순, 사건 안에서는 $F$ 순 (식 (1))",
+        "위험 목록 $R = ((k, i_k, s_k))$ — $i_k$ 오름차순, 구절마다 한 번, $|R| ≤ |K| = 7$",
+        "명제: 어느 구절도 다른 구절의 접두어가 아니므로 $i_k$끼리 겹치지 않아 순서가 하나로 정해진다",
+        "출력 문장은 모두 고정 표($F$의 이름, $s_k$, 공통 이유 문장)에서 고른 것 — 새 문장을 만들지 않음",
+        "비용: $G$는 $O(|F|·n)$, $R$은 $O(|K|·|x|)$ (구절 길이 ≤ 5)"
+      ],
+      "eqs": [
+        {
+          "m": "$G = [ (e, f) : e ∈ E, f ∈ F, φ_f(e) = 1 ]$",
+          "label": "육하원칙 빈 칸"
+        },
+        {
+          "m": "$φ_{언제}(e) = [t(e) = ∅ ∧ a(e) = ∅]$,  $φ_{증거}(e) = [V(e) = ∅]$,  그 밖 $φ_f(e) = [f(e) ∈ \\{∅, ε\\}]$",
+          "label": "빈 칸 조건 (ε: 빈 문자열)"
+        },
+        {
+          "m": "$x = raw(e_1) ∥ ↵ ∥ desc(e_1) ∥ ↵ ∥ raw(e_2) ∥ … ∥ ↵ ∥ desc(e_n)$",
+          "label": "점검할 글"
+        },
+        {
+          "m": "$i_k = min \\{ i : x_{i…i+|k|−1} = k \\}$ (없으면 −1),  $R = [ (k, i_k, s_k) : k ∈ K, i_k ≥ 0 ]$, $i_k$ 오름차순",
+          "label": "첫 위치와 위험 목록"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** CheckBlocks($E$, $K$, $s$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$G$ ← [ ]",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for each** 사건 $e ∈ E$ (입력 순) **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for each** 항목 $f ∈ F$ **do**",
+          "i": 2,
+          "c": "언제 → 어디서 → … → 증거"
+        },
+        {
+          "t": "**if** $φ_f(e) = 1$ **then** $G$ ← $G$ ∥ $(e, f)$",
+          "i": 3,
+          "c": "식 (2) — 대략 시간 글도 시점으로 침"
+        },
+        {
+          "t": "$x$ ← 식 (3)",
+          "i": 1,
+          "c": "원문과 요약을 사건 순으로 이음"
+        },
+        {
+          "t": "$H$ ← [ ]",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for each** 구절 $k ∈ K$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "$i_k$ ← $x$에서 $k$가 처음 나오는 위치",
+          "i": 2,
+          "c": "`str.find` — 없으면 −1"
+        },
+        {
+          "t": "**if** $i_k ≥ 0$ **then** $H$ ← $H$ ∥ $(i_k, k)$",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$H$를 $i_k$ 오름차순으로 정렬",
+          "i": 1,
+          "c": "$i_k$끼리 겹치지 않음 — Output의 명제"
+        },
+        {
+          "t": "$R$ ← [$(k, i_k, s_k)$ : $(i_k, k) ∈ H$]",
+          "i": 1,
+          "c": "식 (4) — 문안 $s_k$는 표에서 그대로"
+        },
+        {
+          "t": "**return** $G$, $R$",
+          "i": 1,
+          "c": ""
+        }
+      ],
+      "note": "예시 · 합성 데이터 — 사건 E1–E6은 이 데모를 위해 지어낸 글로, 실제 인물 · 장소 · 사건이 아닙니다. 여섯 항목과 빈 칸 조건, 7구절과 구절별 문안, 원문과 요약을 이어 붙여 한 번에 찾는 방식은 원 웹앱 저장소(2026.04, 커밋 b13602e)의 README · domain services와 같고, 이 Python 코드는 포트폴리오를 위해 새로 쓴 구현입니다. 구절은 부분 문자열로 찾으므로 ‘모두에게’ 같은 활용형도 잡히고, 같은 구절이 여러 번 나와도 첫 위치 하나만 남습니다.",
+      "code": {
+        "file": "fact_checks.py",
+        "href": "/code/factline/fact_checks.py",
+        "lang": "Python",
+        "title": "blank_fields() · missing_info() · detect_risks() — 빈 칸과 위험 구절 찾기",
+        "rows": [
+          {
+            "n": 109,
+            "t": "def blank_fields(ev: Event) -> dict[str, bool]:"
+          },
+          {
+            "n": 110,
+            "t": "    \"\"\"식 (2) φ_f(e) — 항목마다 빈 칸인가. 대략 시간 글도 시점으로 친다.\"\"\""
+          },
+          {
+            "n": 111,
+            "t": "    return {"
+          },
+          {
+            "n": 112,
+            "t": "        \"when\": ev.when is None and not ev.approx_text,"
+          },
+          {
+            "n": 113,
+            "t": "        \"where\": not ev.location,"
+          },
+          {
+            "n": 114,
+            "t": "        \"who\": not ev.actor,"
+          },
+          {
+            "n": 115,
+            "t": "        \"action\": not ev.action,"
+          },
+          {
+            "n": 116,
+            "t": "        \"damage\": not ev.damage,"
+          },
+          {
+            "n": 117,
+            "t": "        \"evidence\": not ev.evidence_ids,"
+          },
+          {
+            "n": 118,
+            "t": "    }"
+          },
+          {
+            "n": 119,
+            "t": ""
+          },
+          {
+            "n": 120,
+            "t": ""
+          },
+          {
+            "n": 121,
+            "t": "def missing_info(events: list[Event]) -> list[Gap]:"
+          },
+          {
+            "n": 122,
+            "t": "    \"\"\"식 (1) 빈 칸 목록 G — 사건은 입력 순, 사건 안에서는 F 순.\"\"\""
+          },
+          {
+            "n": 123,
+            "t": "    gaps: list[Gap] = []"
+          },
+          {
+            "n": 124,
+            "t": "    for ev in events:"
+          },
+          {
+            "n": 125,
+            "t": "        blank = blank_fields(ev)"
+          },
+          {
+            "n": 126,
+            "t": "        gaps += [Gap(ev.id, f, label) for f, label in SIX_W if blank[f]]"
+          },
+          {
+            "n": 127,
+            "t": "    return gaps"
+          },
+          {
+            "n": 128,
+            "t": ""
+          },
+          {
+            "n": 129,
+            "t": ""
+          },
+          {
+            "n": 130,
+            "t": "def detect_risks(x: str) -> list[Risk]:"
+          },
+          {
+            "n": 131,
+            "t": "    \"\"\"식 (4) 위험 목록 R — 구절마다 첫 위치 하나, 앞에 나온 것부터.\"\"\""
+          },
+          {
+            "n": 132,
+            "t": "    hits = [(x.find(k), k) for k in RISK_PHRASES]         # 없으면 -1"
+          },
+          {
+            "n": 133,
+            "t": "    hits = sorted((h for h in hits if h[0] >= 0), key=lambda h: h[0])"
+          },
+          {
+            "n": 134,
+            "t": "    return [Risk(k, i, REWRITE[k]) for i, k in hits]"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 fact_checks.py",
+        "title": "예시 사건 6건의 빈 칸과 위험 표현",
+        "section": "checks",
+        "rows": [
+          "빈 칸 G 11개 · 예시 사건 6건(합성 데이터) · 빈 칸 없음 E1",
+          "  E2  피해 내용 · 증거",
+          "  E3  누가",
+          "  E4  피해 내용 · 증거",
+          "  E5  피해 내용",
+          "  E6  언제 · 어디서 · 무엇을/어떻게 · 피해 내용 · 증거",
+          "위험 표현 R 5개 / K 7구절 · 첫 위치 i_k 순 · |x| = 292",
+          "  i=54  E2 계속 → 반복된 사실이 있다면 날짜 또는 횟수 중심으로 적으세요.",
+          "  i=100 E3 분명히 → 판단 표현 대신 확인 가능한 발언, 문서, 행동을 적으세요.",
+          "  i=104 E3 고의로 → 의도 단정 대신 관찰된 행동과 근거 자료를 적으세요.",
+          "  i=248 E6 매번 → 각 발생 시점이나 대표 사례를 나누어 적으세요.",
+          "  i=251 E6 모두 → 대상 범위를 확인 가능한 자료 기준으로 제한하세요."
+        ]
+      }
+    },
+    {
+      "title": "타임라인 정렬과 모순 점검",
+      "en": "Lexicographic Timeline Ordering and Adjacent-Pair Consistency Checking",
+      "lead": "행위 단위 블록을 시각순으로 놓되 시각이 없는 블록은 맨 뒤에, 같은 시각이면 정확한 시각을 대략적인 시각보다 앞에 둡니다. 모순 점검은 시각순으로 이웃한 두 블록에서 같은 인물이 1시간 안에 서로 다른 장소에 기록된 경우와 행위자가 빈 블록을 드러낼 뿐, 어느 기록이 맞는지는 판단하지 않습니다.",
+      "require": [
+        "사건 블록 $E$ — 시각 $t(e)$ (없으면 ∅), 대략 여부 $α(e) ∈ \\{0, 1\\}$, 작성 시각 $c(e)$",
+        "행위자 $u(e)$, 장소/매체 $ℓ(e)$ — ∅과 빈 문자열은 모두 빈 칸",
+        "창 $τ$ = 60분"
+      ],
+      "ensure": [
+        "타임라인 $L$ — $E$의 순열, $κ(e)$ 사전순 안정 정렬 (식 (5))",
+        "모순 목록 $C$ — LOCATION$(s_k, s_{k+1})$들 (식 (6)), 이어서 ACTOR$(e)$들 (입력 순)",
+        "불변식: 정렬된 $S$의 모든 이웃 쌍에서 $Δ_k ≥ 0$ (식 (7)) — 실행 중 `assert`로 확인",
+        "비용: $O(n log n)$ 정렬 + $O(n)$ 훑기"
+      ],
+      "eqs": [
+        {
+          "m": "$κ(e) = (T(e), α(e), c(e))$,  $T(e) = t(e)$ ($t(e) ≠ ∅$),  $+∞$ (그 밖)",
+          "label": "타임라인 정렬 키"
+        },
+        {
+          "m": "$u(s_k) = u(s_{k+1}) ≠ ∅$ ∧ $ℓ(s_k), ℓ(s_{k+1}) ≠ ∅$ ∧ $ℓ(s_k) ≠ ℓ(s_{k+1})$ ∧ $Δ_k ≤ τ$",
+          "label": "장소 충돌 (이웃 쌍)"
+        },
+        {
+          "m": "$t(s_1) ≤ t(s_2) ≤ … ≤ t(s_{|S|})$  ⇒  $Δ_k = t(s_{k+1}) − t(s_k) ≥ 0$",
+          "label": "정렬 불변식"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** Timeline($E$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**return** $E$를 $κ(e)$ 사전순으로 안정 정렬",
+          "i": 1,
+          "c": "식 (5) — 시각 없음은 $+∞$"
+        },
+        {
+          "t": "**procedure** Consistency($E$, $τ$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$S = (s_1, …, s_{|S|})$ ← $t(e) ≠ ∅$인 블록, $t$ 오름차순",
+          "i": 1,
+          "c": "시각 없는 블록은 쌍 비교에서 빠짐"
+        },
+        {
+          "t": "$C$ ← [ ]",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for** $k$ ← 1 **to** $|S| − 1$ **do**",
+          "i": 1,
+          "c": "이웃한 쌍만 비교"
+        },
+        {
+          "t": "$Δ_k$ ← $t(s_{k+1}) − t(s_k)$",
+          "i": 2,
+          "c": "식 (7) — 항상 $Δ_k ≥ 0$"
+        },
+        {
+          "t": "**if** 식 (6) **then** $C$ ← $C$ ∥ LOCATION$(s_k, s_{k+1})$",
+          "i": 2,
+          "c": "같은 인물 · 다른 장소 · $Δ_k ≤ τ$"
+        },
+        {
+          "t": "**for each** $e ∈ E$ (입력 순) **do**",
+          "i": 1,
+          "c": "시각 없는 블록도 포함"
+        },
+        {
+          "t": "**if** $u(e)$가 빈 칸 **then** $C$ ← $C$ ∥ ACTOR$(e)$",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "**return** $C$",
+          "i": 1,
+          "c": ""
+        }
+      ],
+      "note": "예시 · 합성 데이터(E1–E6은 지어낸 사건). τ = 60분, 시각순 이웃 쌍만 비교하는 방식, 정렬 키, 두 점검 문구는 원 웹앱(2026.04)과 같습니다. 이 구현은 원 웹앱이 실제로 표시하는 LOCATION(장소 충돌)과 ACTOR(행위자 빈 칸) 두 점검을 다시 구현했고, 시간순 정렬 자체는 불변식으로 확인합니다. 이웃 쌍만 보므로 같은 인물의 두 기록 사이에 다른 사람의 기록이 끼면 장소 충돌을 놓칩니다(원 구현과 같은 동작). LOCATION은 ‘확인이 필요한 기록’ 표시이지 어느 진술이 틀렸다는 판단이 아닙니다.",
+      "code": {
+        "file": "fact_checks.py",
+        "href": "/code/factline/fact_checks.py",
+        "lang": "Python",
+        "title": "timeline_key() · check_consistency() — 정렬 키와 이웃 쌍 점검",
+        "rows": [
+          {
+            "n": 168,
+            "t": "def timeline_key(ev: Event) -> tuple:"
+          },
+          {
+            "n": 169,
+            "t": "    \"\"\"식 (5) κ(e) — 시각 없음은 +∞(맨 뒤), 같은 시각이면 정확 → 대략.\"\"\""
+          },
+          {
+            "n": 170,
+            "t": "    untimed = ev.when is None       # True는 False보다 뒤 — T(e) = +∞ 역할"
+          },
+          {
+            "n": 171,
+            "t": "    return (untimed, ev.when or datetime.min, ev.approximate, ev.created_at)"
+          },
+          {
+            "n": 172,
+            "t": ""
+          },
+          {
+            "n": 173,
+            "t": ""
+          },
+          {
+            "n": 174,
+            "t": "def timeline(events: list[Event]) -> list[Event]:"
+          },
+          {
+            "n": 175,
+            "t": "    \"\"\"타임라인 L — κ(e) 사전순 안정 정렬 (키가 같으면 입력 순).\"\"\""
+          },
+          {
+            "n": 176,
+            "t": "    return sorted(events, key=timeline_key)"
+          },
+          {
+            "n": 177,
+            "t": ""
+          },
+          {
+            "n": 178,
+            "t": ""
+          },
+          {
+            "n": 179,
+            "t": "def check_consistency(events: list[Event]) -> list[Conflict]:"
+          },
+          {
+            "n": 180,
+            "t": "    \"\"\"모순 목록 C — 시각순으로 이웃한 쌍의 장소 충돌, 행위자 빈 칸.\"\"\""
+          },
+          {
+            "n": 181,
+            "t": "    found: list[Conflict] = []"
+          },
+          {
+            "n": 182,
+            "t": "    timed = sorted((ev for ev in events if ev.when is not None),"
+          },
+          {
+            "n": 183,
+            "t": "                   key=lambda ev: ev.when)"
+          },
+          {
+            "n": 184,
+            "t": "    for a, b in zip(timed, timed[1:]):"
+          },
+          {
+            "n": 185,
+            "t": "        gap = b.when - a.when"
+          },
+          {
+            "n": 186,
+            "t": "        assert gap >= timedelta(0)      # 식 (7) 정렬 불변식: 역전 없음"
+          },
+          {
+            "n": 187,
+            "t": "        if (a.actor and a.actor == b.actor"
+          },
+          {
+            "n": 188,
+            "t": "                and a.location and b.location and a.location != b.location"
+          },
+          {
+            "n": 189,
+            "t": "                and gap <= OVERLAP_WINDOW):                  # 식 (6)"
+          },
+          {
+            "n": 190,
+            "t": "            found.append(Conflict(\"LOCATION\", (a.id, b.id), gap))"
+          },
+          {
+            "n": 191,
+            "t": "    found += [Conflict(\"ACTOR\", (ev.id,), None)"
+          },
+          {
+            "n": 192,
+            "t": "              for ev in events if not ev.actor]"
+          },
+          {
+            "n": 193,
+            "t": "    return found"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 fact_checks.py",
+        "title": "예시 사건의 타임라인과 모순 점검",
+        "section": "timeline · conflicts",
+        "rows": [
+          "타임라인 L · 식 (5) κ = (t, α, c) · 예시 사건 6건(합성 데이터)",
+          "  E1  03-02 09:10 α=0  동료 A · 회의실",
+          "  E2  03-02 09:40 α=0  동료 A · 주차장",
+          "  E5  03-02 11:30 α=0  나 · 카카오톡",
+          "  E4  03-02 11:30 α=1  동료 B · 사무실 · ‘11시 반쯤’",
+          "  E6  +∞ 시각없음 α=0  동료 A · (장소 빈 칸)",
+          "  E3  +∞ 시각없음 α=1  (행위자 빈 칸) · 사무실 · ‘그 주 중’",
+          "  같은 시각: 정확(α=0) E5가 먼저 쓴 대략 E4보다 앞",
+          "모순 점검 C · 인접 쌍 3개 · τ = 60분",
+          "  LOCATION E1–E2  동료 A: 회의실 → 주차장, 30분 ≤ τ",
+          "  ACTOR    E3  행위자가 비어 있어 사건 주체를 확인하기 어렵습니다.",
+          "정렬 불변식 Δ_k ≥ 0: 3/3쌍 → ‘다음 < 현재’(SEQUENCE)는 켜질 수 없음"
+        ]
+      }
+    },
+    {
+      "title": "카카오톡 내보내기 파싱",
+      "en": "Line-Oriented Parsing of KakaoTalk Exports with Direction Tagging and SHA-256 Fingerprints",
+      "lead": "개인 카카오톡 대화는 공식 API로 읽을 수 없어, 사용자가 내보낸 텍스트를 한 줄씩 읽습니다. 날짜 머리줄을 기억해 두고 ‘[참여자] [오전/오후 시각] 메시지’ 줄을 24시간 시각으로 바꾼 뒤, 보낸/받은 방향과 원문의 SHA-256 해시를 함께 남깁니다.",
+      "require": [
+        "내보내기 텍스트 $X$ — 줄 단위, 앞뒤 공백을 걷어 낸 뒤 빈 줄 제외",
+        "날짜 머리줄 패턴 $ρ_D$, 메시지 줄 패턴 $ρ_M$ = `[w] [p h:m] y` — $p$ ∈ {오전, 오후, AM, PM} 또는 없음, 대소문자 무시",
+        "$z$ ~ $ρ$: 줄 $z$가 패턴 $ρ$에 맞음",
+        "보낸 쪽 이름 $N_{out}$ = {나, 저, 본인, me, myself} (대소문자 무시)"
+      ],
+      "ensure": [
+        "메시지 열 $M$ — 각 $μ$: 발신자 $w(μ)$, 방향, 원문 $y(μ)$, 시각 $t(μ)$, 해시 $σ(μ)$",
+        "시각을 만들 수 없으면 $t(μ) = ∅$ — 날짜 머리줄이 있었으면 그 날짜 글만 남김",
+        "명제: 모든 $μ$에서 $σ(μ)$ = SHA-256($y(μ)$) — 여러 줄 메시지는 이은 뒤에 해시",
+        "$M$은 입력 줄 순서 그대로 · 비용 $O(|X|)$"
+      ],
+      "eqs": [
+        {
+          "m": "$h_{24} = h + 12$ ($p ∈ \\{오후, PM\\}$, $h < 12$);  $0$ ($p ∈ \\{오전, AM\\}$, $h = 12$);  $h$ (그 밖)",
+          "label": "12시간제 → 24시간제"
+        },
+        {
+          "m": "$dir(w) = OUTBOUND$ ($lower(trim(w)) ∈ N_{out}$);  $INBOUND$ (그 밖);  $UNKNOWN$ ($w$ 빈 칸)",
+          "label": "보낸/받은 방향"
+        },
+        {
+          "m": "$σ(μ) = SHA256(UTF8(y(μ)))$",
+          "label": "원문 지문"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** ParseKakao($X$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$M$ ← [ ],  $d$ ← ∅",
+          "i": 1,
+          "c": "$d$: 마지막 날짜 머리줄"
+        },
+        {
+          "t": "**for each** 줄 $z ∈ X$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**if** $z$ ~ $ρ_D$ **then** $d$ ← 연-월-일",
+          "i": 2,
+          "c": "요일 글은 무시"
+        },
+        {
+          "t": "**else if** $z$ ~ $ρ_M$ = [$w$] [$p$ $h$:$m$] $y$ **then**",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$t$ ← $d$의 날짜 + $(h_{24}, m)$",
+          "i": 3,
+          "c": "식 (8) · $d = ∅$이거나 달력 밖이면 ∅"
+        },
+        {
+          "t": "$M$ ← $M$ ∥ $(w, [y], t, d)$",
+          "i": 3,
+          "c": ""
+        },
+        {
+          "t": "**else if** $M ≠ [ ]$ ∧ $d ≠ ∅$ **then**",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$M$의 마지막 메시지 줄 목록에 $z$를 덧붙임",
+          "i": 3,
+          "c": "여러 줄 메시지"
+        },
+        {
+          "t": "**else** $M$ ← $M$ ∥ $(∅, [z], ∅, ∅)$",
+          "i": 2,
+          "c": "형식 밖 줄 — UNKNOWN"
+        },
+        {
+          "t": "**for each** $μ ∈ M$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "$y(μ)$ ← 줄 목록을 ↵로 이음",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "방향 ← $dir(w(μ))$;  $σ(μ)$ ← SHA-256($y(μ)$)",
+          "i": 2,
+          "c": "식 (9) · (10)"
+        },
+        {
+          "t": "**return** $M$",
+          "i": 1,
+          "c": ""
+        }
+      ],
+      "note": "예시 · 합성 데이터 — 내보내기 글은 지어낸 대화이고 실제 대화 · 인물이 아닙니다. 날짜 머리줄 · 메시지 줄 패턴, 12시간제 변환, 보낸 쪽 이름 다섯 개, 원문 SHA-256은 원 웹앱(2026.04)과 같습니다. 원 구현이 함께 받는 다른 줄 형식(날짜 · 시각 · 이름을 한 줄에 적는 형식 등)은 이 코드의 범위 밖이라, 그런 줄은 앞 메시지에 이어지거나 발신자 없는 줄(UNKNOWN)로 남습니다. 2월 30일 · 25시처럼 달력에 없는 값은 이 구현에서 시각 없음으로 둡니다(원 구현은 JavaScript Date 해석을 따름). 실행 결과의 해시는 앞 8자리만 보였습니다.",
+      "code": {
+        "file": "fact_checks.py",
+        "href": "/code/factline/fact_checks.py",
+        "lang": "Python",
+        "title": "DATE_HEADER · KAKAO_LINE · parse_kakao() — 날짜 머리줄을 기억하며 한 줄씩 읽기",
+        "rows": [
+          {
+            "n": 269,
+            "t": "# ρ_D 날짜 머리줄: '--------------- 2026년 3월 2일 월요일 ---------------'"
+          },
+          {
+            "n": 270,
+            "t": "DATE_HEADER = re.compile(r\"^-+\\s*(20[0-9]{2})\\s*년\\s*([0-9]{1,2})\\s*월\""
+          },
+          {
+            "n": 271,
+            "t": "                         r\"\\s*([0-9]{1,2})\\s*일[^-]*-+$\")"
+          },
+          {
+            "n": 272,
+            "t": "# ρ_M 메시지 줄: '[참여자] [오전/오후 h:mm] 메시지'"
+          },
+          {
+            "n": 273,
+            "t": "KAKAO_LINE = re.compile(r\"^\\[([^\\]]+)\\]\\s*\\[(오전|오후|AM|PM)?\\s*\""
+          },
+          {
+            "n": 274,
+            "t": "                        r\"([0-9]{1,2}):([0-9]{2})\\]\\s*(.+)$\", re.IGNORECASE)"
+          },
+          {
+            "n": 275,
+            "t": ""
+          },
+          {
+            "n": 276,
+            "t": ""
+          },
+          {
+            "n": 277,
+            "t": "def parse_kakao(raw: str) -> list[Message]:"
+          },
+          {
+            "n": 278,
+            "t": "    \"\"\"내보내기 텍스트 → 메시지 열 M (입력 줄 순서 그대로).\"\"\""
+          },
+          {
+            "n": 279,
+            "t": "    drafts: list[Draft] = []"
+          },
+          {
+            "n": 280,
+            "t": "    day: str | None = None              # d: 마지막 날짜 머리줄"
+          },
+          {
+            "n": 281,
+            "t": "    for line in export_lines(raw):"
+          },
+          {
+            "n": 282,
+            "t": "        if m := DATE_HEADER.match(line):"
+          },
+          {
+            "n": 283,
+            "t": "            day = \"{}-{:0>2}-{:0>2}\".format(*m.groups())   # 요일은 무시"
+          },
+          {
+            "n": 284,
+            "t": "        elif m := KAKAO_LINE.match(line):"
+          },
+          {
+            "n": 285,
+            "t": "            name, period, hh, mm, text = m.groups()"
+          },
+          {
+            "n": 286,
+            "t": "            at = stamp(day, to_24h(period, int(hh)), int(mm))"
+          },
+          {
+            "n": 287,
+            "t": "            drafts.append((name.strip(), [text.strip()], at, day))"
+          },
+          {
+            "n": 288,
+            "t": "        elif drafts and day:"
+          },
+          {
+            "n": 289,
+            "t": "            drafts[-1][1].append(line)          # 여러 줄 메시지의 다음 줄"
+          },
+          {
+            "n": 290,
+            "t": "        else:"
+          },
+          {
+            "n": 291,
+            "t": "            drafts.append((None, [line], None, None))      # 형식 밖 줄"
+          },
+          {
+            "n": 292,
+            "t": "    return [seal(*draft) for draft in drafts]"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 fact_checks.py",
+        "title": "예시 내보내기 9줄을 파싱한 메시지와 해시",
+        "section": "kakao",
+        "rows": [
+          "입력: 예시 내보내기 9줄 (합성 데이터 · 실제 대화 아님)",
+          "날짜 머리줄 2 · 메시지 6건 · 여러 줄 메시지 1 · OUT 3 / IN 3",
+          "  03-02 11:30 OUTBOUND 26002f06… ← [오전 11:30] 나",
+          "  03-02 11:58 INBOUND  6bf0e67a… ← [오전 11:58] 동료 A",
+          "  03-02 12:03 INBOUND  41292e31… ← [오후 12:03] 동료 A",
+          "  03-02 12:10 OUTBOUND 5310213e… ← [오후 12:10] me",
+          "  03-03 00:30 OUTBOUND c3b494b4… ← [오전 12:30] 저",
+          "  03-03 13:07 INBOUND  b42d76ee… ← [PM 1:07] 동료 B",
+          "여러 줄 원문 (me): 확인했습니다. ⏎ 사진은 따로 보관해 둘게요.",
+          "검사: 머리줄 밖 7줄 = 메시지 줄 합 7 (빠진 줄 없음) · 시각 없음 0"
+        ]
+      }
+    }
+  ],
+  "huss-evidence-ai": [
+    {
+      "title": "라벨 기반 3차원 배열 저장",
+      "en": "Label-Driven Storage in a Person × Event × Time Array",
+      "lead": "LLM이 관계어 · 명사 · 동사 등으로 나눈 진술 토큰을 인물 · 사건 · 시간 세 축이 만나는 칸에 그대로 넣습니다. 이 구현은 원문의 부분 문자열이 아닌 토큰을 저장 전에 거부해, 배열에는 사용자가 쓴 말만 들어가게 합니다.",
+      "require": [
+        "비식별 처리를 거친 진술 문장 $s_0, …, s_{m−1}$ (문장 하나 = 사건 하나)",
+        "LLM 라벨 열 $(w, λ, ρ)$: 표층형 $w$, 라벨 $λ$ ∈ {명사, 동사, 관계어, …}",
+        "역할 $ρ$ ∈ {시간, 장소, 주체, 행위, 대상, 결과, 증거}",
+        "이동량 표 $Δ$: 접속 · 시간 표현 → 시간 칸 이동 (예시 값: $Δ$(다음 날) = +1)"
+      ],
+      "ensure": [
+        "배열 $A$: $|P| × |E| × |T|$, 각 칸은 입력 토큰 집합 $V$의 토큰 묶음",
+        "인물 축 $P$ (처음 나온 순서), 사건별 시간 칸 $t_e$ (가장 이른 칸 = 0)",
+        "분할: $V$의 모든 토큰은 정확히 한 칸에, 복사 없이 같은 객체로 놓인다",
+        "공간 $O(|P||E||T| + |V|)$"
+      ],
+      "eqs": [
+        {
+          "m": "$A[p, e, t] = { v ∈ V : o(v) = p, e(v) = e, t_{e(v)} = t }$",
+          "label": "3차원 배열 칸"
+        },
+        {
+          "m": "$t′_0 = 0$,  $t′_e = t′_{e−1} + Δ(c_e)$,  $Δ(∅) = 0$,  $t_e = t′_e − min_j t′_j$",
+          "label": "시간 칸"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** Store($s_0, …, s_{m−1}$; $Δ$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**for each** 문장 $s_e$의 라벨 $(w, λ, ρ)$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**if** $ρ$ ∉ 역할 표 ∨ $w$가 비었거나 앞뒤 공백 **then** 거부",
+          "i": 2,
+          "c": "`label_tokens()`"
+        },
+        {
+          "t": "$a$ ← 커서 뒤에서 $w$가 처음 나오는 위치",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "**if** $a$ 없음 ∨ 라벨 없이 건너뛴 글자 **then** 거부",
+          "i": 2,
+          "c": "원문에 없는 말은 여기서 막힘"
+        },
+        {
+          "t": "$V$ ← $V$ ∪ {$(e, w, λ, ρ, [a, a + |w|))$}",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$P$ ← 인물 명사의 표층형, 처음 나온 순서",
+          "i": 1,
+          "c": "$λ$ = 명사, $ρ$ ∈ {주체, 대상}"
+        },
+        {
+          "t": "$t_e$ ← 식 (2)",
+          "i": 1,
+          "c": "표현이 없으면 앞 칸 그대로, 칸은 0부터"
+        },
+        {
+          "t": "$A$ ← $|P| × |E| × |T|$ 배열, 모든 칸 ∅",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for each** $v ∈ V$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "$p$ ← $o(v)$",
+          "i": 2,
+          "c": "인물은 자기 행, 조사는 직전 인물, 나머지는 첫 주체 행"
+        },
+        {
+          "t": "$A[p, e(v), t_{e(v)}]$ ← $A[p, e(v), t_{e(v)}]$ ∥ $(v)$",
+          "i": 2,
+          "c": "토큰 객체 그대로 — 복사 · 생성 없음"
+        },
+        {
+          "t": "**return** $A$, $P$, $V$, $(t_e)$",
+          "i": 1,
+          "c": ""
+        }
+      ],
+      "note": "LLM 라벨링 결과는 손으로 붙인 예시입니다(LLM 호출은 범위 밖). e0 문장은 TECH NOTES 예문이고, e1 ‘다음 날 나는 담임 선생님께 말했다’는 시간 축 두 칸을 보이려고 덧붙인 합성 예문입니다. Δ 값, 문장 하나 = 사건 하나 단순화, 관계어 분류, 증거를 일곱째 역할로 둔 것, 원문 위치 검사는 이 구현의 예시 설계입니다.",
+      "code": {
+        "file": "evidence_array.py",
+        "href": "/code/huss-evidence-ai/evidence_array.py",
+        "lang": "Python",
+        "title": "store() — 라벨 토큰을 A[p, e, t]에 그대로 넣기",
+        "rows": [
+          {
+            "n": 150,
+            "t": "def store(labelled: list[Labelled], delta: Mapping[str, int] = DELTA):"
+          },
+          {
+            "n": 151,
+            "t": "    \"\"\"Algorithm 1 — LLM 라벨 토큰을 A[p, e, t]에 저장한다."
+          },
+          {
+            "n": 152,
+            "t": ""
+          },
+          {
+            "n": 153,
+            "t": "    labelled: [(원문, [(w, λ, ρ), …]), …] — 문장 하나가 사건 e 하나."
+          },
+          {
+            "n": 154,
+            "t": "    반환: A (|P|×|E|×|T| object 배열), 인물 축 P, 입력 V, 시간 칸 t_e."
+          },
+          {
+            "n": 155,
+            "t": "    \"\"\""
+          },
+          {
+            "n": 156,
+            "t": "    sents = [label_tokens(e, text, lab)         # 원문에 없는 토큰은 거부"
+          },
+          {
+            "n": 157,
+            "t": "             for e, (text, lab) in enumerate(labelled)]"
+          },
+          {
+            "n": 158,
+            "t": "    V = [v for toks in sents for v in toks]     # 입력 토큰 집합 V"
+          },
+          {
+            "n": 159,
+            "t": "    P: dict[str, int] = {}                      # 인물 축 (처음 나온 순서)"
+          },
+          {
+            "n": 160,
+            "t": "    for v in V:"
+          },
+          {
+            "n": 161,
+            "t": "        if is_person(v):"
+          },
+          {
+            "n": 162,
+            "t": "            P.setdefault(v.surface, len(P))"
+          },
+          {
+            "n": 163,
+            "t": "    t_of = slots(sents, delta)                  # 식 (2)"
+          },
+          {
+            "n": 164,
+            "t": "    A = np.empty((len(P), len(sents), max(t_of) + 1), dtype=object)"
+          },
+          {
+            "n": 165,
+            "t": "    for idx in np.ndindex(A.shape):"
+          },
+          {
+            "n": 166,
+            "t": "        A[idx] = ()                             # 모든 칸 ∅ 으로 시작"
+          },
+          {
+            "n": 167,
+            "t": "    for e, toks in enumerate(sents):"
+          },
+          {
+            "n": 168,
+            "t": "        for v, who in zip(toks, owners(toks)):  # o(v): 인물 행"
+          },
+          {
+            "n": 169,
+            "t": "            A[P[who], e, t_of[e]] += (v,)       # 토큰 객체 그대로, 복사 없음"
+          },
+          {
+            "n": 170,
+            "t": "    return A, list(P), V, t_of"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 evidence_array.py",
+        "title": "예시 입력 2문장을 저장한 배열",
+        "section": "array",
+        "rows": [
+          "입력: LLM 라벨링 결과(예시) · 문장 2개(e1은 합성 예문) · |V| = 13",
+          "A.shape = (|P|, |E|, |T|) = (3, 2, 2) · 채운 칸 3/12",
+          "P = [친구, 나, 담임 선생님] · t_e = [0, 1] · Δ(다음 날) = +1",
+          "A[0,0,0] 주체 친구/명사 가/관계어",
+          "         장소 단체 채팅방/명사 에서/관계어",
+          "         행위 욕/명사 을/관계어 했다/동사",
+          "A[1,1,1] 시간 다음 날/관계어",
+          "         주체 나/명사 는/관계어",
+          "         행위 말했다/동사",
+          "A[2,1,1] 대상 담임 선생님/명사 께/관계어"
+        ]
+      }
+    },
+    {
+      "title": "포인터 연결 — 생성 없는 관계도 · 타임라인",
+      "en": "Generation-Free Pointer Linking for the Relation Graph and Timeline",
+      "lead": "포인터는 배열 칸의 주소(인물, 사건, 시간)일 뿐이고, 관계를 이을 때는 그 칸을 역참조해 저장된 토큰을 그대로 꺼냅니다. 이 구현의 연결 판단 J는 ‘이을지 말지’를 참 · 거짓으로만 답할 수 있어, 관계도와 타임라인에 새로 쓴 문장이 들어올 경로가 없습니다.",
+      "require": [
+        "배열 $A$와 입력 토큰 집합 $V$ (Algorithm 1)",
+        "포인터 집합 $Π$: 배열 칸 번호 $(p, e, t)$ 전체",
+        "연결 판단 $J : Π × Π → {0, 1}$ (`bool`) — 원 시스템은 AI, 이 코드는 규칙 대역"
+      ],
+      "ensure": [
+        "관계도 $G ⊆ Π × (Π ∪ {∅})$: 주체 칸 → $J$가 고른 대상 칸, 없으면 ∅",
+        "타임라인 $L$: 시간 칸 $t$ 오름차순으로 사건마다 포인터 묶음",
+        "명제 1: $tok(G) ∪ tok(L) ⊆ V$ — 어기면 실행 중단",
+        "명제 2: 모든 주체 칸은 $G$의 시작점 — $J$는 간선만 고르고 인물을 지우지 못함 (식 (5))",
+        "화면 문장은 $A[π]$ 토큰을 원문 순서로 이을 뿐, 띄어쓰기 외에 글자를 더하지 않음",
+        "시간 $O(|P||E||T| + |V| + ∑_e |S_e||O_e|)$"
+      ],
+      "eqs": [
+        {
+          "m": "$π = (p, e, t) ∈ Π$,  $A[π] ⊆ V$",
+          "label": "포인터와 역참조"
+        },
+        {
+          "m": "$N(π_a) = { π_b ∈ O_e : J(π_a, π_b) = 1 }$,  $π_a ∈ S_e$",
+          "label": "연결 판단"
+        },
+        {
+          "m": "$G = { (π_a, π_b) : π_b ∈ N(π_a) } ∪ { (π_a, ∅) : N(π_a) = ∅ }$",
+          "label": "관계도"
+        },
+        {
+          "m": "$tok(X) = ⋃_{π ∈ X} A[π]$,  $tok(G) ∪ tok(L) ⊆ V$",
+          "label": "명제 1 · 출력 ⊆ 입력"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** Connect($A$, $V$, $J$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$F$ ← {$(p, e, t)$ : $A[p, e, t]$ ≠ ∅}",
+          "i": 1,
+          "c": "채워진 칸 = 포인터 후보"
+        },
+        {
+          "t": "$G$ ← [ ],  $L$ ← [ ]",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for each** $(t, e)$ : $(·, e, t) ∈ F$, 사전순 **do**",
+          "i": 1,
+          "c": "시간 축 순회 — $t$ 먼저"
+        },
+        {
+          "t": "$Π_e$ ← [$(p, e, t) ∈ F$];  $L$ ← $L$ ∥ $Π_e$",
+          "i": 2,
+          "c": "타임라인 한 칸"
+        },
+        {
+          "t": "$S_e$ ← {$π ∈ Π_e$ : $A[π]$의 인물이 주체}",
+          "i": 2,
+          "c": "주체 칸"
+        },
+        {
+          "t": "$O_e$ ← {$π ∈ Π_e$ : $A[π]$의 인물이 대상}",
+          "i": 2,
+          "c": "대상 칸"
+        },
+        {
+          "t": "**for each** $π_a ∈ S_e$ **do**",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$N(π_a)$ ← [$π_b ∈ O_e$ : $J(π_a, π_b) = 1$]",
+          "i": 3,
+          "c": "식 (4) · `bool`이 아니면 `TypeError`"
+        },
+        {
+          "t": "**if** $N(π_a) = ∅$ **then** $G$ ← $G$ ∥ $(π_a, ∅)$",
+          "i": 3,
+          "c": "반쪽 간선 — 명제 2"
+        },
+        {
+          "t": "**else** $G$ ← $G$ ∥ ({$π_a$} × $N(π_a)$)",
+          "i": 3,
+          "c": ""
+        },
+        {
+          "t": "**if** $tok(G) ∪ tok(L) ⊄ V$ **then** 중단",
+          "i": 1,
+          "c": "명제 1 검사"
+        },
+        {
+          "t": "**return** $G$, $L$",
+          "i": 1,
+          "c": ""
+        }
+      ],
+      "note": "연결 판단 J는 원 시스템에서 AI가 맡은 부분이고 판단 기준은 기록이 없습니다. 코드는 같은 사건 · 같은 시간 칸의 주체 → 대상 쌍을 잇는 규칙으로 대신했습니다(예시). 포인터를 칸 번호 (p, e, t)로 둔 것과, 이어진 대상이 없는 주체를 반쪽 간선 (π_a, ∅)으로 남기는 것도 이 구현의 표현입니다. 입력은 예시 · 합성 문장입니다.",
+      "code": {
+        "file": "evidence_array.py",
+        "href": "/code/huss-evidence-ai/evidence_array.py",
+        "lang": "Python",
+        "title": "connect() — 포인터 역참조만으로 G · L 만들기와 명제 1 검사",
+        "rows": [
+          {
+            "n": 221,
+            "t": "def connect(A, V, judge: Callable[[Pointer, Pointer], bool]):"
+          },
+          {
+            "n": 222,
+            "t": "    \"\"\"Algorithm 2 — 포인터 π = (p, e, t)만으로 관계도 G · 타임라인 L."
+          },
+          {
+            "n": 223,
+            "t": ""
+          },
+          {
+            "n": 224,
+            "t": "    judge는 두 칸을 이을지 bool로만 답한다. 글자는 deref로만 꺼낸다."
+          },
+          {
+            "n": 225,
+            "t": "    주체 칸은 judge의 답과 관계없이 G에 남는다 (명제 2)."
+          },
+          {
+            "n": 226,
+            "t": "    \"\"\""
+          },
+          {
+            "n": 227,
+            "t": "    filled = np.vectorize(len, otypes=[int])(A) > 0     # 채워진 칸"
+          },
+          {
+            "n": 228,
+            "t": "    G, L = [], []"
+          },
+          {
+            "n": 229,
+            "t": "    for t in range(A.shape[2]):                         # 시간 축 순회"
+          },
+          {
+            "n": 230,
+            "t": "        for e in np.flatnonzero(filled[:, :, t].any(axis=0)).tolist():"
+          },
+          {
+            "n": 231,
+            "t": "            rows = np.flatnonzero(filled[:, e, t]).tolist()"
+          },
+          {
+            "n": 232,
+            "t": "            ptrs = [(p, e, t) for p in rows]"
+          },
+          {
+            "n": 233,
+            "t": "            L.append(ptrs)                              # 타임라인 한 칸"
+          },
+          {
+            "n": 234,
+            "t": "            S = [q for q in ptrs if acts(deref(A, q), \"주체\")]"
+          },
+          {
+            "n": 235,
+            "t": "            O = [q for q in ptrs if acts(deref(A, q), \"대상\")]"
+          },
+          {
+            "n": 236,
+            "t": "            for a in S:"
+          },
+          {
+            "n": 237,
+            "t": "                ok = [judge(a, b) for b in O]           # 식 (4)"
+          },
+          {
+            "n": 238,
+            "t": "                if not all(isinstance(x, bool) for x in ok):"
+          },
+          {
+            "n": 239,
+            "t": "                    raise TypeError(\"judge는 bool만 답할 수 있음\")"
+          },
+          {
+            "n": 240,
+            "t": "                N = [b for b, x in zip(O, ok) if x]"
+          },
+          {
+            "n": 241,
+            "t": "                G += [(a, b) for b in N] or [(a, None)]  # N = ∅ → 반쪽 간선"
+          },
+          {
+            "n": 242,
+            "t": "    used = {id(v) for q in set(pointers(G, L)) for v in deref(A, q)}"
+          },
+          {
+            "n": 243,
+            "t": "    if not used <= {id(v) for v in V}:                  # 명제 1"
+          },
+          {
+            "n": 244,
+            "t": "        raise AssertionError(\"출력 ⊄ 입력\")"
+          },
+          {
+            "n": 245,
+            "t": "    return G, L"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 evidence_array.py",
+        "title": "관계도 · 타임라인과 출력 ⊆ 입력 검사",
+        "section": "graph · timeline",
+        "rows": [
+          "관계도 G · J = 규칙 대역(예시)",
+          "  친구 ─[욕을 했다]→ ∅   (0,0,0)→∅",
+          "  나 ─[말했다]→ 담임 선생님   (1,1,1)→(2,1,1)",
+          "타임라인 L · 시간 축 순회",
+          "  t0 e0 친구가 단체 채팅방에서 욕을 했다",
+          "  t1 e1 다음 날 나는 담임 선생님께 말했다",
+          "검사: 출력 토큰 13개 ⊆ V · V 밖 토큰 0개",
+          "검사: 타임라인 문장 = 원문 그대로 2/2"
+        ]
+      }
+    },
+    {
+      "title": "누락 정보 탐지 — 고정 질문 표",
+      "en": "Incomplete-Information Detection via a Fixed Question Table",
+      "lead": "비어 있는 칸과 빠진 역할을 배열에서 찾아, 미리 정해 둔 질문 표에서 해당 질문을 고릅니다. 빠진 사실은 채워 넣지 않고 사용자에게 되묻되, 이 구현은 질문 문장도 새로 만들지 않고 표의 문장을 그대로 씁니다.",
+      "require": [
+        "배열 $A$, 사건별 시간 칸 $t_e$ (Algorithm 1)",
+        "질문 표 $Q = ((q_k, φ_k))_{k=1..5}$ — $q_k$는 TECH NOTES 예시 질문",
+        "메시지형 장소 어휘 $M$ = {단체 채팅방, 단톡방, 채팅방} (예시 값)"
+      ],
+      "ensure": [
+        "사건마다 질문 열 $Q(e)$, 모든 원소는 $Q$의 문장 그대로 ($Q(e) ⊆ Q$)",
+        "TECH NOTES 예문 하나만 넣으면 $Q(0)$ = $(q_1, …, q_5)$"
+      ],
+      "eqs": [
+        {
+          "m": "$Q(e) = [ q_k : φ_k(f_e) = 1 ]$,  $f_e = (f_T, f_M, f_G, f_P, f_E, f_L)$",
+          "label": "질문 선택"
+        },
+        {
+          "m": "$φ_1 = ¬f_T$, $φ_2 = f_M ∧ f_G$, $φ_3 = f_M ∧ f_P ≤ 1$, $φ_4 = f_M ∧ ¬f_E$, $φ_5 = f_M ∧ ¬f_L$",
+          "label": "발동 조건"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** Ask($A$, $(t_e)$, $Q$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**for each** 사건 $e$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "$R$ ← {$p$ : $A[p, e, t_e]$ ≠ ∅}",
+          "i": 2,
+          "c": "사건 $e$에 걸린 인물 행"
+        },
+        {
+          "t": "$ρ_e$ ← $R$ 칸 토큰의 역할 집합;  $W$ ← 장소 명사 집합",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$f_T$ ← 시간 ∈ $ρ_e$;  $f_E$ ← 증거 ∈ $ρ_e$",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$f_M$ ← $W ∩ M ≠ ∅$;  $f_G$ ← $W ⊆ M$",
+          "i": 2,
+          "c": "방 이름이 없으면 일반 어휘뿐"
+        },
+        {
+          "t": "$f_P$ ← $|R|$",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$R_S$ ← {$p ∈ R$ : $A[p, e, t_e]$의 인물이 주체}",
+          "i": 2,
+          "c": "주체 행"
+        },
+        {
+          "t": "$f_L$ ← ∃ $p ∈ R_S$, $t′ > t_e$ : $A[p, ·, t′]$의 인물이 주체",
+          "i": 2,
+          "c": "대상으로만 다시 나오면 거짓"
+        },
+        {
+          "t": "$Q(e)$ ← [$q_k ∈ Q$ : $φ_k(f_e) = 1$]",
+          "i": 2,
+          "c": "식 (7) · (8) — 문장은 표에서 그대로"
+        },
+        {
+          "t": "**return** $Q(0), …, Q(|E| − 1)$",
+          "i": 1,
+          "c": ""
+        }
+      ],
+      "note": "질문 문장 다섯 개는 TECH NOTES 예시 그대로이고, 발동 조건 φ와 어휘 M은 이 구현의 예시 값입니다. ‘이후’는 시간 칸이 뒤인 경우만 세고, 같은 인물이 다시 주체로 나올 때만 이후 기록으로 봅니다. 표에 없는 빈 칸(예: 장소 · 결과 없음)은 이 표로는 묻지 않습니다. 입력은 예시 · 합성 문장입니다.",
+      "code": {
+        "file": "evidence_array.py",
+        "href": "/code/huss-evidence-ai/evidence_array.py",
+        "lang": "Python",
+        "title": "질문 표 Q와 ask() — 조건만 검사하고 문장은 표에서 고르기",
+        "rows": [
+          {
+            "n": 276,
+            "t": "# 질문 표 Q — (질문 q_k, 근거, 조건 φ_k). 문장은 TECH NOTES 예시 그대로."
+          },
+          {
+            "n": 277,
+            "t": "# f = facts(A, e, t_e): time · msg · generic · people · evidence · later"
+          },
+          {
+            "n": 278,
+            "t": "Q = ("
+          },
+          {
+            "n": 279,
+            "t": "    (\"언제 발생했는가?\", \"시간 역할 ∅\","
+          },
+          {
+            "n": 280,
+            "t": "     lambda f: not f.time),"
+          },
+          {
+            "n": 281,
+            "t": "    (\"어떤 단체 채팅방이었는가?\", \"장소가 일반 명사뿐\","
+          },
+          {
+            "n": 282,
+            "t": "     lambda f: f.msg and f.generic),"
+          },
+          {
+            "n": 283,
+            "t": "    (\"참여자는 누구였는가?\", \"사건 인물 ≤ 1\","
+          },
+          {
+            "n": 284,
+            "t": "     lambda f: f.msg and f.people <= 1),"
+          },
+          {
+            "n": 285,
+            "t": "    (\"해당 메시지의 캡처가 존재하는가?\", \"증거 역할 ∅\","
+          },
+          {
+            "n": 286,
+            "t": "     lambda f: f.msg and not f.evidence),"
+          },
+          {
+            "n": 287,
+            "t": "    (\"이후 비슷한 행동이 반복되었는가?\", \"이후 칸에 같은 주체 없음\","
+          },
+          {
+            "n": 288,
+            "t": "     lambda f: f.msg and not f.later),"
+          },
+          {
+            "n": 289,
+            "t": ")"
+          },
+          {
+            "n": 290,
+            "t": ""
+          },
+          {
+            "n": 291,
+            "t": ""
+          },
+          {
+            "n": 292,
+            "t": "def ask(A, t_of):"
+          },
+          {
+            "n": 293,
+            "t": "    \"\"\"Algorithm 3 — 사건마다 φ_k(f_e)가 참인 질문 번호 k를 고른다."
+          },
+          {
+            "n": 294,
+            "t": ""
+          },
+          {
+            "n": 295,
+            "t": "    고르기만 하므로 출력 질문은 모두 Q의 원소다 (문장 생성 없음)."
+          },
+          {
+            "n": 296,
+            "t": "    \"\"\""
+          },
+          {
+            "n": 297,
+            "t": "    asked = []"
+          },
+          {
+            "n": 298,
+            "t": "    for e, t in enumerate(t_of):"
+          },
+          {
+            "n": 299,
+            "t": "        f = facts(A, e, t)"
+          },
+          {
+            "n": 300,
+            "t": "        asked.append([k for k, (_, _, phi) in enumerate(Q) if phi(f)])"
+          },
+          {
+            "n": 301,
+            "t": "    return asked"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 evidence_array.py",
+        "title": "TECH NOTES 예문에 대한 다섯 질문",
+        "section": "questions",
+        "rows": [
+          "질문 표 Q: 고정 문장 5개 · 배열에서는 조건 φ만 검사",
+          "e0 친구가 단체 채팅방에서 욕을 했다",
+          "  q1 언제 발생했는가?  ← 시간 역할 ∅",
+          "  q2 어떤 단체 채팅방이었는가?  ← 장소가 일반 명사뿐",
+          "  q3 참여자는 누구였는가?  ← 사건 인물 ≤ 1",
+          "  q4 해당 메시지의 캡처가 존재하는가?  ← 증거 역할 ∅",
+          "  q5 이후 비슷한 행동이 반복되었는가?  ← 이후 칸에 같은 주체 없음",
+          "e1 다음 날 나는 담임 선생님께 말했다",
+          "  질문 없음 · φ1–φ5 모두 거짓",
+          "검사: 출력 질문 5개 ⊆ Q · 표 밖 문장 0개"
+        ]
+      }
+    }
+  ],
+  "iot-iv-pole": [
+    {
+      "title": "칼만 필터와 기준 유속 자가측정",
+      "en": "Kalman-Filtered Flow-Baseline Self-Calibration with Rejection and Re-measurement",
+      "lead": "폴대에 건 직후 일정 시간 T 동안 줄어든 무게로 그 환자의 정상 유속 v_n을 기기가 스스로 정해, 이상 판별의 비교 기준을 점적 계수나 게인 값 입력 없이 얻습니다. 원 무게는 칼만 필터로 먼저 거르고, v_n이 막힘 · 과주입처럼 비현실적인 범위면 버리고 다음 T초 동안 다시 재서 거치 순간의 흔들림이 기준으로 굳지 않게 합니다.",
+      "require": [
+        "원 무게 열 $z(t)$, $t = 0, 1, …, n − 1$ [g] — 로드셀, 측정 주기 $Δt = 1$ s",
+        "상태 모델(예시): $W(t) = W(t−1) + η_t$, $z(t) = W(t) + ε_t$",
+        "잡음 분산 $Q$ ($η_t$) · $R$ ($ε_t$), 초기 오차 분산 $P_0$",
+        "자가측정 시간 $T$, 필터 수렴 대기 $t_w$, 허용 범위 $[v_{min}, v_{max}]$"
+      ],
+      "ensure": [
+        "필터 무게 $Ŵ(t)$, 기준 유속 $v_n$ [g/s], 감시 시작 시각 $t_0 + T$",
+        "모든 창이 기각되면 **fail** — 채택된 기준 없음",
+        "성질: 정상상태에서 $Ŵ$의 1초 차분은 원 차분의 지수평균(계수 $K_{∞}$)",
+        "비용: 샘플당 $O(1)$ — 스칼라 갱신 한 번, 창마다 뺄셈 한 번"
+      ],
+      "eqs": [
+        {
+          "m": "$v_n = (W_I − W_f) / T$,  $W_I = Ŵ(t_0)$,  $W_f = Ŵ(t_0 + T)$",
+          "label": "기준 유속 자가측정"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**function** KalmanFilter($z$; $Q$, $R$, $P_0$)",
+          "i": 0,
+          "c": "random-walk 모델(예시)"
+        },
+        {
+          "t": "$Ŵ(0) ← z(0)$;  $P ← P_0$",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for** $t ← 1$ **to** $n − 1$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "$P ← P + Q$;  $K_t ← P / (P + R)$",
+          "i": 2,
+          "c": "예측 · 이득, $K_t → K_{∞}$"
+        },
+        {
+          "t": "$Ŵ(t) ← Ŵ(t−1) + K_t (z(t) − Ŵ(t−1))$",
+          "i": 2,
+          "c": "갱신"
+        },
+        {
+          "t": "$P ← (1 − K_t) P$",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "**return** $Ŵ$",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**procedure** SelfCalibrate($Ŵ$; $T$, $t_w$, $v_{min}$, $v_{max}$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$t_0 ← t_w$",
+          "i": 1,
+          "c": "두 끝점의 필터 지연을 같게"
+        },
+        {
+          "t": "**while** $t_0 + T < n$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "$v_n ← (Ŵ(t_0) − Ŵ(t_0 + T)) / T$",
+          "i": 2,
+          "c": "식 (1)"
+        },
+        {
+          "t": "**if** $v_{min} ≤ v_n ≤ v_{max}$ **then return** $(v_n, t_0 + T)$",
+          "i": 2,
+          "c": "채택 → 감시 시작"
+        },
+        {
+          "t": "$t_0 ← t_0 + T$",
+          "i": 2,
+          "c": "기각 → 다음 T초 재측정"
+        },
+        {
+          "t": "**return** **fail**",
+          "i": 1,
+          "c": "채택된 창 없음"
+        }
+      ],
+      "note": "예시 값 · 합성 데이터 — 원 펌웨어의 칼만 모델(상태 · Q · R), T 값, 허용 범위는 자료에 없어 무게 random-walk 모델과 Q = 10⁻³ g², R = 10⁻² g², P_0 = 1 g², T = 60 s, t_w = 10 s, 0.01 ~ 0.5 g/s를 예시로 골랐습니다. t_w(필터 수렴 대기)와 기각 뒤 바로 다음 T초로 다시 재는 방식은 이 구현의 선택입니다. 무게 신호는 500 mL 백을 흉내 낸 합성 데이터입니다.",
+      "code": {
+        "file": "iv_anomaly.py",
+        "href": "/code/iot-iv-pole/iv_anomaly.py",
+        "lang": "Python",
+        "title": "칼만 필터와 기준 유속 자가측정 — 기각 · 재측정까지",
+        "rows": [
+          {
+            "n": 53,
+            "t": "def kalman_filter(z, q=Q_PROC, r=R_MEAS, p0=P_INIT):"
+          },
+          {
+            "n": 54,
+            "t": "    \"\"\"칼만 필터: W(t) = W(t−1) + η, z(t) = W(t) + ε (예시). z: (..., n).\"\"\""
+          },
+          {
+            "n": 55,
+            "t": "    z = np.asarray(z, dtype=float)"
+          },
+          {
+            "n": 56,
+            "t": "    w = np.empty(z.shape)"
+          },
+          {
+            "n": 57,
+            "t": "    w[..., 0] = z[..., 0]                     # Ŵ(0) ← z(0)"
+          },
+          {
+            "n": 58,
+            "t": "    p = p0"
+          },
+          {
+            "n": 59,
+            "t": "    for t in range(1, z.shape[-1]):"
+          },
+          {
+            "n": 60,
+            "t": "        p = p + q                             # 예측: P⁻ = P + Q"
+          },
+          {
+            "n": 61,
+            "t": "        k = p / (p + r)                       # 칼만 이득 K_t"
+          },
+          {
+            "n": 62,
+            "t": "        w[..., t] = w[..., t - 1] + k * (z[..., t] - w[..., t - 1])"
+          },
+          {
+            "n": 63,
+            "t": "        p = (1.0 - k) * p                     # 갱신: P = (1 − K_t) P⁻"
+          },
+          {
+            "n": 64,
+            "t": "    return w"
+          },
+          {
+            "n": 65,
+            "t": ""
+          },
+          {
+            "n": 66,
+            "t": ""
+          },
+          {
+            "n": 67,
+            "t": "def self_calibrate(w, T=T_SETTLE, t_w=T_WARM, v_min=V_MIN, v_max=V_MAX):"
+          },
+          {
+            "n": 68,
+            "t": "    \"\"\"식 (1) 기준 유속 자가측정 → (v_n, 감시 시작 시각, 시도 기록).\"\"\""
+          },
+          {
+            "n": 69,
+            "t": "    attempts, t0 = [], t_w                    # t_w: 양 끝 필터 지연을 같게"
+          },
+          {
+            "n": 70,
+            "t": "    while t0 + T < len(w):"
+          },
+          {
+            "n": 71,
+            "t": "        v_n = (w[t0] - w[t0 + T]) / (T * DT)  # (W_I − W_f) / T"
+          },
+          {
+            "n": 72,
+            "t": "        ok = bool(v_min <= v_n <= v_max)"
+          },
+          {
+            "n": 73,
+            "t": "        attempts.append((t0, float(v_n), ok))"
+          },
+          {
+            "n": 74,
+            "t": "        if ok:"
+          },
+          {
+            "n": 75,
+            "t": "            return float(v_n), t0 + T, attempts"
+          },
+          {
+            "n": 76,
+            "t": "        t0 += T                               # 기각 → 다음 T초 재측정"
+          },
+          {
+            "n": 77,
+            "t": "    return None, None, attempts               # 실패: 채택된 창 없음"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 iv_anomaly.py",
+        "title": "거치 중 손이 닿은 합성 신호 — 첫 측정은 기각, 다음 T초에 채택",
+        "section": "baseline",
+        "rows": [
+          "합성 데이터 · 500 mL 백 · 설정 유속 0.100 g/s (예시)",
+          "칼만 정상상태 이득 K∞ = 0.270 (Q, R 예시 값)",
+          "시도 1  t=10–70 s    v_n = 0.767 g/s → 기각(범위 밖)",
+          "시도 2  t=70–130 s   v_n = 0.103 g/s → 채택",
+          "허용 범위 [0.01, 0.5] g/s · T = 60 s (예시 값)",
+          "감시 시작 t = 130 s"
+        ]
+      }
+    },
+    {
+      "title": "3단계 상태 부호화와 4×4 패턴 접기",
+      "en": "Ternary Flow-State Encoding and Row-Major 4×4 Pattern Folding",
+      "lead": "매 측정 주기마다 직전 무게와의 차분으로 순간 유속 v(t)를 구하고, 기준 대비 상대 편차 r(t)를 허용 오차 τ와 비교해 느림(−1) · 정상(0) · 빠름(+1)으로 바꿉니다. 수액은 방울 단위로 떨어져 한 시점의 부호만으로는 노이즈와 이상을 가리기 어렵기 때문에, 연속 16개 상태를 4×4 행렬로 접어 시간에 따른 변화를 2차원 패턴으로 만듭니다.",
+      "require": [
+        "필터 무게 $Ŵ(t)$, 기준 유속 $v_n > 0$, 허용 오차 $τ$",
+        "현재 시각 $t ≥ 16$, 측정 주기 $Δt = 1$ s"
+      ],
+      "ensure": [
+        "상태 패턴 $S ∈ {−1, 0, +1}^{4×4}$ — 시각 $t − 15, …, t$의 상태",
+        "불변식: $S$의 16칸은 창 안의 $s(u)$를 하나씩 담고, 시간 순서는 행 우선으로 보존"
+      ],
+      "eqs": [
+        {
+          "m": "$r(t) = (v(t) − v_n) / v_n$,  $v(t) = (Ŵ(t−1) − Ŵ(t)) / Δt$",
+          "label": "상대 편차"
+        },
+        {
+          "m": "$s(t) = −1$ ($r(t) < −τ$),  $0$ ($|r(t)| ≤ τ$),  $+1$ ($r(t) > τ$)",
+          "label": "3단계 부호"
+        },
+        {
+          "m": "$S_{ij} = s(t − 15 + 4i + j)$,  $i, j ∈ {0, 1, 2, 3}$",
+          "label": "4×4 행 우선 접기"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** EncodeAndFold($Ŵ$, $v_n$, $τ$, $t$)",
+          "i": 0,
+          "c": "코드는 전 구간을 벡터로 계산"
+        },
+        {
+          "t": "**for** $k ← 0$ **to** $15$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "$u ← t − 15 + k$",
+          "i": 2,
+          "c": "창 안의 시각"
+        },
+        {
+          "t": "$v ← (Ŵ(u−1) − Ŵ(u)) / Δt$",
+          "i": 2,
+          "c": "순간 유속"
+        },
+        {
+          "t": "$r ← (v − v_n) / v_n$",
+          "i": 2,
+          "c": "식 (2)"
+        },
+        {
+          "t": "**if** $r < −τ$ **then** $s ← −1$",
+          "i": 2,
+          "c": "느림 · 식 (3)"
+        },
+        {
+          "t": "**else if** $r > τ$ **then** $s ← +1$",
+          "i": 2,
+          "c": "빠름"
+        },
+        {
+          "t": "**else** $s ← 0$",
+          "i": 2,
+          "c": "정상, 경계 $|r| = τ$ 포함"
+        },
+        {
+          "t": "$S[⌊k/4⌋, k mod 4] ← s$",
+          "i": 2,
+          "c": "식 (4), 행 우선"
+        },
+        {
+          "t": "**return** $S$",
+          "i": 1,
+          "c": ""
+        }
+      ],
+      "note": "예시 값 · 합성 데이터 — 허용 오차 τ는 논문 본문에 수치가 없어 τ = 0.5를 예시로 썼습니다. 논문은 r(t)를 τ와 비교한다고만 적어, 경계 |r| = τ를 정상(0)으로 두는 것, 16칸을 행 우선으로 접는 순서, 창 끝 시각을 자유롭게 고르는(슬라이딩) 방식은 이 구현의 선택입니다.",
+      "code": {
+        "file": "iv_anomaly.py",
+        "href": "/code/iot-iv-pole/iv_anomaly.py",
+        "lang": "Python",
+        "title": "3단계 부호화(식 2 · 3)와 4×4 접기(식 4)",
+        "rows": [
+          {
+            "n": 89,
+            "t": "def encode_states(w, v_n, tau=TAU):"
+          },
+          {
+            "n": 90,
+            "t": "    \"\"\"식 (2) · (3): Ŵ(t) → v(t) → r(t) → s(t) ∈ {−1, 0, +1}."
+          },
+          {
+            "n": 91,
+            "t": ""
+          },
+          {
+            "n": 92,
+            "t": "    s[..., t]는 시각 t의 상태. t = 0은 직전 무게가 없어 0으로 둔다."
+          },
+          {
+            "n": 93,
+            "t": "    \"\"\""
+          },
+          {
+            "n": 94,
+            "t": "    if not v_n > 0:"
+          },
+          {
+            "n": 95,
+            "t": "        raise ValueError(\"기준 유속 v_n은 0보다 커야 합니다\")"
+          },
+          {
+            "n": 96,
+            "t": "    v = (w[..., :-1] - w[..., 1:]) / DT       # v(t) = (Ŵ(t−1) − Ŵ(t)) / Δt"
+          },
+          {
+            "n": 97,
+            "t": "    r = (v - v_n) / v_n                       # 식 (2) 상대 편차 r(t)"
+          },
+          {
+            "n": 98,
+            "t": "    s = np.zeros(np.shape(w), dtype=np.int8)"
+          },
+          {
+            "n": 99,
+            "t": "    s[..., 1:][r < -tau] = -1                 # 식 (3) 느림"
+          },
+          {
+            "n": 100,
+            "t": "    s[..., 1:][r > tau] = +1                  # 식 (3) 빠름"
+          },
+          {
+            "n": 101,
+            "t": "    return s"
+          },
+          {
+            "n": 102,
+            "t": ""
+          },
+          {
+            "n": 103,
+            "t": ""
+          },
+          {
+            "n": 104,
+            "t": "def fold_pattern(s, t):"
+          },
+          {
+            "n": 105,
+            "t": "    \"\"\"식 (4): 시각 t에서 끝나는 연속 16개 상태를 4×4로 접는다(행 우선)."
+          },
+          {
+            "n": 106,
+            "t": ""
+          },
+          {
+            "n": 107,
+            "t": "    S[i, j] = s(t − 15 + 4i + j),  i, j ∈ {0, 1, 2, 3},  t ≥ 16"
+          },
+          {
+            "n": 108,
+            "t": "    \"\"\""
+          },
+          {
+            "n": 109,
+            "t": "    if t < WINDOW:                            # s(0)은 차분이 없는 자리"
+          },
+          {
+            "n": 110,
+            "t": "        raise ValueError(\"t ≥ 16이어야 창이 s(1)부터 채워집니다\")"
+          },
+          {
+            "n": 111,
+            "t": "    win = s[..., t + 1 - WINDOW: t + 1]"
+          },
+          {
+            "n": 112,
+            "t": "    return win.reshape(win.shape[:-1] + (SIDE, SIDE))"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 iv_anomaly.py",
+        "title": "합성 신호 세 구간의 4×4 패턴 — 흔들림은 흩어진 칸, 급속 · 폐색은 덩어리",
+        "section": "pattern",
+        "rows": [
+          "합성 데이터 · τ = 0.5 (예시) · 16개 상태 → 4×4 행 우선",
+          "(a) 흔들림 150 s 시작 · 창 t = 145–160 s",
+          "(b) 급속 190 s 시작 · 창 t = 188–203 s",
+          "(c) 폐색 240 s 시작 · 창 t = 238–253 s",
+          "(a)           (b)           (c)",
+          " 0  0  0  0    0  0  0 +1    0  0  0  0",
+          " 0  0 -1 +1   +1 +1 +1 +1   -1 -1 -1 -1",
+          "+1 -1  0  0   +1 +1 +1 +1   -1 -1 -1 -1",
+          " 0  0  0  0   +1 +1 +1 +1   -1 -1 -1 -1"
+        ]
+      }
+    },
+    {
+      "title": "4×4 상태 패턴 경량 CNN",
+      "en": "A 659-Parameter Convolutional Classifier for 4×4 Infusion State Patterns",
+      "lead": "4×4 패턴을 Conv2D(3×3 필터 8개) → MaxPooling(2×2) → Dense(16) → Dense(3) → Softmax로 이어지는 경량 CNN이 정상 · 급속 · 폐색 가운데 하나로 판별합니다. 합성곱은 패턴 안의 국소 특징을 잡아 흩어진 노이즈와 뭉친 지속 이상을 가르기에 알맞고, 실제 기기는 같은 구조를 ESP32의 TensorFlow Lite Micro에서 돌립니다 — 여기서는 순전파와 역전파를 NumPy로 직접 씁니다.",
+      "require": [
+        "상태 패턴 $S ∈ {−1, 0, +1}^{4×4}$",
+        "가중치 $θ = (K_c, b_c, W_1, b_1, W_2, b_2)$, $K_c ∈ ℝ^{3×3×1×8}$, $W_1 ∈ ℝ^{32×16}$, $W_2 ∈ ℝ^{16×3}$"
+      ],
+      "ensure": [
+        "클래스 확률 $p ∈ [0, 1]^3$, $∑_c p_c = 1$, 판정 $ŷ$ ∈ {정상, 급속, 폐색}",
+        "파라미터 수 $|θ| = 659$ — 가중치 배열 크기에서 센 값, 식 (7)",
+        "비용: 판정 1회 곱-누산 $16·(3·3·1·8) + 32·16 + 16·3 = 1712$"
+      ],
+      "eqs": [
+        {
+          "m": "$f = vec(MaxPool_{2×2}(ReLU(K_c ∗ S + b_c))) ∈ ℝ^{32}$",
+          "label": "합성곱 특징 (same padding)"
+        },
+        {
+          "m": "$p = softmax(W_2^{⊤} ReLU(W_1^{⊤} f + b_1) + b_2)$",
+          "label": "분류 헤드"
+        },
+        {
+          "m": "$|θ| = (3·3·1 + 1)·8 + (32 + 1)·16 + (16 + 1)·3 = 80 + 528 + 51 = 659$",
+          "label": "파라미터 수"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**function** LightCNN($S$; $θ$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$X ← im2col(pad(S))$",
+          "i": 1,
+          "c": "칸마다 3×3 이웃, 16×9"
+        },
+        {
+          "t": "$A ← ReLU(X K_c + b_c)$",
+          "i": 1,
+          "c": "Conv2D 8개 → 4×4×8"
+        },
+        {
+          "t": "$M ← MaxPool_{2×2}(A)$",
+          "i": 1,
+          "c": "→ 2×2×8"
+        },
+        {
+          "t": "$f ← Flatten(M)$",
+          "i": 1,
+          "c": "식 (5), 32차원"
+        },
+        {
+          "t": "$h ← ReLU(W_1^{⊤} f + b_1)$",
+          "i": 1,
+          "c": "Dense(16)"
+        },
+        {
+          "t": "$p ← softmax(W_2^{⊤} h + b_2)$",
+          "i": 1,
+          "c": "Dense(3), 식 (6)"
+        },
+        {
+          "t": "**return** $p$,  $ŷ ← argmax_c p_c$",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**procedure** Train($D = {(S_k, y_k)}$)",
+          "i": 0,
+          "c": "합성 패턴 900개 (예시)"
+        },
+        {
+          "t": "$θ ← HeInit()$",
+          "i": 1,
+          "c": "예시"
+        },
+        {
+          "t": "**for** $e ← 1$ **to** $300$ **do**",
+          "i": 1,
+          "c": "전체 배치"
+        },
+        {
+          "t": "$θ ← Adam(θ, ∇_{θ} L_{CE}(θ; D))$",
+          "i": 2,
+          "c": "손으로 쓴 역전파"
+        },
+        {
+          "t": "**return** $θ$",
+          "i": 1,
+          "c": ""
+        }
+      ],
+      "note": "예시 값 · 합성 데이터 — 은닉층 활성화(ReLU), 학습 방법(He 초기화 · 교차 엔트로피 · 전체 배치 Adam 300회)과 가중치는 자료에 없어 예시로 고른 것이며, 원 프로젝트의 학습 가중치가 아닙니다. 원 프로젝트의 학습 데이터(간호학과와 협력한 마네킹 실험 · 가상환경 실험 데이터)도 쓰지 않았고, 학습 패턴 900개는 이 코드가 만든 합성 데이터입니다. 판정은 합성 신호 세 구간에 대한 예시일 뿐 정확도 수치가 아닙니다. 659개 · 곱-누산 내역은 4×4×1 입력 · same 패딩 기준입니다.",
+      "code": {
+        "file": "iv_anomaly.py",
+        "href": "/code/iot-iv-pole/iv_anomaly.py",
+        "lang": "Python",
+        "title": "NumPy 순전파 — Conv2D → MaxPool → Dense(16) → Dense(3) → Softmax",
+        "rows": [
+          {
+            "n": 147,
+            "t": "def forward(params, S):"
+          },
+          {
+            "n": 148,
+            "t": "    \"\"\"식 (5) · (6): 패턴 S (N, 4, 4) → 클래스 확률 p (N, 3).\"\"\""
+          },
+          {
+            "n": 149,
+            "t": "    n = len(S)"
+          },
+          {
+            "n": 150,
+            "t": "    X = im2col(np.asarray(S, dtype=float))           # (N, 16, 9)"
+          },
+          {
+            "n": 151,
+            "t": "    H = X @ params[\"Kc\"].reshape(9, 8) + params[\"bc\"]  # Conv2D 3×3, 8개"
+          },
+          {
+            "n": 152,
+            "t": "    A = np.maximum(H, 0.0)                           # ReLU (예시) 4×4×8"
+          },
+          {
+            "n": 153,
+            "t": "    blocks = A.reshape(n, 2, 2, 2, 2, 8)             # (N, I, di, J, dj, C)"
+          },
+          {
+            "n": 154,
+            "t": "    M = blocks.max(axis=(2, 4))                      # MaxPool 2×2 → 2×2×8"
+          },
+          {
+            "n": 155,
+            "t": "    f = M.reshape(n, 32)                             # Flatten → 32"
+          },
+          {
+            "n": 156,
+            "t": "    G = f @ params[\"W1\"] + params[\"b1\"]"
+          },
+          {
+            "n": 157,
+            "t": "    h = np.maximum(G, 0.0)                           # Dense(16) + ReLU"
+          },
+          {
+            "n": 158,
+            "t": "    z = h @ params[\"W2\"] + params[\"b2\"]              # Dense(3)"
+          },
+          {
+            "n": 159,
+            "t": "    e = np.exp(z - z.max(axis=1, keepdims=True))"
+          },
+          {
+            "n": 160,
+            "t": "    p = e / e.sum(axis=1, keepdims=True)             # Softmax"
+          },
+          {
+            "n": 161,
+            "t": "    return p, (X, H, A, f, G, h)                     # 확률, 역전파용 cache"
+          },
+          {
+            "n": 162,
+            "t": ""
+          },
+          {
+            "n": 163,
+            "t": ""
+          },
+          {
+            "n": 164,
+            "t": "def classify(params, S):"
+          },
+          {
+            "n": 165,
+            "t": "    \"\"\"패턴 하나 또는 여러 개 → 클래스 이름.\"\"\""
+          },
+          {
+            "n": 166,
+            "t": "    p, _ = forward(params, np.reshape(S, (-1, SIDE, SIDE)))"
+          },
+          {
+            "n": 167,
+            "t": "    return [CLASSES[k] for k in p.argmax(axis=1)]"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 iv_anomaly.py",
+        "title": "가중치 배열에서 센 파라미터 · 곱-누산 수와 합성 패턴 세 개의 판정",
+        "section": "cnn",
+        "rows": [
+          "파라미터 (실제 가중치 배열 크기로 계산)",
+          "Conv2D 3×3×1×8 + 8 =  80",
+          "Dense  32×16 + 16  = 528",
+          "Dense  16×3 + 3    =  51",
+          "합계               = 659",
+          "판정 1회 곱-누산 16×72 + 512 + 48 = 1712",
+          "판정 (합성 패턴 900개로 학습한 예시 가중치)",
+          "(단일 시점 경보 = s(t) ≠ 0인 칸 수, 현재 상태만 보는 판정)",
+          "(a) 흔들림: 단일 시점 경보  4칸 → CNN 정상",
+          "(b) 급속: 단일 시점 경보 13칸 → CNN 급속",
+          "(c) 폐색: 단일 시점 경보 12칸 → CNN 폐색"
+        ]
+      }
+    }
+  ],
+  "java-registration": [
+    {
+      "title": "시간표 충돌 판정 — parseSchedule · TimeSlot",
+      "en": "Timetable Conflict Detection by Half-Open Interval Overlap",
+      "lead": "과목 시간표 문자열 'Tue 13:00-14:30, Thu 13:00-14:30'을 요일 · 시작 · 종료 시각의 TimeSlot 목록으로 풀고, 두 과목의 구간 쌍 가운데 같은 요일에서 겹치는 것이 하나라도 있으면 충돌로 봅니다. 문자열이 같은지가 아니라 구간이 겹치는지를 보므로, 1002와 1008처럼 30분만 겹치는 경우도 잡습니다.",
+      "require": [
+        "과목 $x$, $y$의 시간표 문자열 $σ_x$, $σ_y$ — 형식 `Day HH:MM-HH:MM[, …]`",
+        "요일 $d$ ∈ {`Mon`, …, `Sun`}, 시각 `00:00`–`23:59`"
+      ],
+      "ensure": [
+        "$S(x)$: TimeSlot 목록, 각 $s = (d, a, b)$는 자정부터 분 단위인 구간 $[a, b)$, $a < b$",
+        "$conflict(x, y)$ ∈ {참, 거짓} — 대칭: $conflict(x, y) = conflict(y, x)$",
+        "형식이 틀리거나 $a ≥ b$인 조각은 `ValueError`로 거부",
+        "시간 $O(|S(x)| · |S(y)|)$ — 과목 DB 8개는 모두 $|S| = 2$"
+      ],
+      "eqs": [
+        {
+          "m": "$S(x) = ParseSchedule(σ_x) = [s_1, …, s_m]$,  $s_i = (d_i, a_i, b_i)$",
+          "label": "TimeSlot 분해"
+        },
+        {
+          "m": "$s ⋈ s′ ⇔ d = d′ ∧ a < b′ ∧ a′ < b$",
+          "label": "구간 겹침 · conflictsWith"
+        },
+        {
+          "m": "$conflict(x, y) ⇔ ∃ s ∈ S(x), s′ ∈ S(y) : s ⋈ s′$",
+          "label": "과목 충돌 · isTimeConflict"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**function** ParseSchedule($σ$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$S$ ← [ ]",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for each** 조각 $p$ ∈ Split($σ$, `,`) **do**",
+          "i": 1,
+          "c": "앞뒤 공백은 걷어 냄"
+        },
+        {
+          "t": "$(d, h_1, m_1, h_2, m_2)$ ← $p$와 `Day HH:MM-HH:MM` 일치",
+          "i": 2,
+          "c": "불일치면 `ValueError`"
+        },
+        {
+          "t": "$a$ ← $60h_1 + m_1$;  $b$ ← $60h_2 + m_2$",
+          "i": 2,
+          "c": "자정부터 분"
+        },
+        {
+          "t": "**if** $a ≥ b$ **then** `ValueError`",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$S$ ← $S$ ∥ $(d, a, b)$",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "**return** $S$",
+          "i": 1,
+          "c": "식 (1)"
+        },
+        {
+          "t": "**function** ConflictsWith($s$, $s′$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**return** $d = d′ ∧ a < b′ ∧ a′ < b$",
+          "i": 1,
+          "c": "식 (2) · $b = a′$이면 거짓 (예시 가정)"
+        },
+        {
+          "t": "**function** IsTimeConflict($σ_x$, $σ_y$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$T$ ← ParseSchedule($σ_y$)",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for each** $s ∈$ ParseSchedule($σ_x$), $s′ ∈ T$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**if** ConflictsWith($s$, $s′$) **then return** 참",
+          "i": 2,
+          "c": "첫 겹침에서 멈춤"
+        },
+        {
+          "t": "**return** 거짓",
+          "i": 1,
+          "c": "식 (3)"
+        }
+      ],
+      "note": "과목 시간표 8개는 포트폴리오 스크린샷의 courses 표를 옮겨 적은 값이고, 1002 × 1007 · 1002 × 1008 충돌과 1003 × 1005 비충돌은 그 표로 확인한 검증 사례입니다. 끝 시각이 다음 시작 시각과 같으면 충돌이 아니라고 본 처리(반열린 구간)와 시각을 자정부터 분으로 바꾼 표현은 이 구현의 예시 가정입니다. 원본 클래스 다이어그램에는 TimeSlot이 Date형 startTime · endTime을, ScheduleUtils가 SimpleDateFormat형 TIME_FORMAT을 가진다는 것까지만 있습니다. 경계 시연의 Mon 09:00-10:30 × Mon 10:30-12:00은 합성 예시입니다.",
+      "code": {
+        "file": "registration.py",
+        "href": "/code/java-registration/registration.py",
+        "lang": "Python",
+        "title": "TimeSlot.conflicts_with · parse_schedule — 문자열을 분 단위 구간으로 풀고 겹침 판정",
+        "rows": [
+          {
+            "n": 75,
+            "t": "class TimeSlot(NamedTuple):"
+          },
+          {
+            "n": 76,
+            "t": "    \"\"\"수업 구간 [start, end) — 자정부터 분 (Java: TimeSlot).\"\"\""
+          },
+          {
+            "n": 77,
+            "t": "    day: str"
+          },
+          {
+            "n": 78,
+            "t": "    start: int"
+          },
+          {
+            "n": 79,
+            "t": "    end: int"
+          },
+          {
+            "n": 80,
+            "t": ""
+          },
+          {
+            "n": 81,
+            "t": "    def conflicts_with(self, other: TimeSlot) -> bool:"
+          },
+          {
+            "n": 82,
+            "t": "        \"\"\"식 (2). 끝 = 다음 시작이면 겹침이 아니다 (예시 가정).\"\"\""
+          },
+          {
+            "n": 83,
+            "t": "        return (self.day == other.day"
+          },
+          {
+            "n": 84,
+            "t": "                and self.start < other.end and other.start < self.end)"
+          },
+          {
+            "n": 85,
+            "t": ""
+          },
+          {
+            "n": 86,
+            "t": ""
+          },
+          {
+            "n": 87,
+            "t": "def parse_schedule(schedule: str) -> list[TimeSlot]:"
+          },
+          {
+            "n": 88,
+            "t": "    \"\"\"'Day HH:MM-HH:MM[, …]' → TimeSlot 목록 (Java: parseSchedule).\"\"\""
+          },
+          {
+            "n": 89,
+            "t": "    slots = []"
+          },
+          {
+            "n": 90,
+            "t": "    for part in schedule.split(\",\"):"
+          },
+          {
+            "n": 91,
+            "t": "        match = SLOT_RE.fullmatch(part.strip())"
+          },
+          {
+            "n": 92,
+            "t": "        if match is None:"
+          },
+          {
+            "n": 93,
+            "t": "            raise ValueError(f\"시간표 형식 오류: {part!r}\")"
+          },
+          {
+            "n": 94,
+            "t": "        day, h1, m1, h2, m2 = match.groups()"
+          },
+          {
+            "n": 95,
+            "t": "        a, b = int(h1) * 60 + int(m1), int(h2) * 60 + int(m2)"
+          },
+          {
+            "n": 96,
+            "t": "        if a >= b:"
+          },
+          {
+            "n": 97,
+            "t": "            raise ValueError(f\"시작이 끝보다 늦거나 같음: {part!r}\")"
+          },
+          {
+            "n": 98,
+            "t": "        slots.append(TimeSlot(day, a, b))"
+          },
+          {
+            "n": 99,
+            "t": "    return slots"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 registration.py",
+        "title": "과목 DB 8개의 시간표 파싱과 충돌 판정",
+        "section": "conflict",
+        "rows": [
+          "과목 DB 8개(스크린샷 재입력) · 구간 [a, b) 분 단위",
+          "1002 'Tue 13:00-14:30, Thu 13:00-14:30'",
+          "  → (Tue, 780, 870), (Thu, 780, 870)",
+          "1002 × 1007  충돌  겹침 Tue·Thu 13:00-14:30",
+          "1002 × 1008  충돌  겹침 Tue·Thu 14:00-14:30",
+          "1003 × 1005  충돌 없음",
+          "전체 28쌍 중 충돌 3쌍: 1002×1007 1002×1008 1007×1008",
+          "경계(예시 가정) Mon 09:00-10:30 × Mon 10:30-12:00 → 충돌 없음"
+        ]
+      }
+    },
+    {
+      "title": "평균 성적별 학점 상한 — getAverageGrade · getCurrentCredits",
+      "en": "Grade-Dependent Credit Cap",
+      "lead": "이수 완료(completed) 과목 성적의 평균이 4.0 이상이면 21학점, 미만이면 18학점까지 신청을 받습니다. 진행 중(in_progress) 과목은 성적이 비어 있어 평균에서 빠지고, 이번 학기 신청 학점의 합에만 들어갑니다.",
+      "require": [
+        "학생 $u$, 학기 $k$, 과목 학점 $cr(c)$",
+        "수강 기록 $E$: 행 $(u, c, g, k, st)$, 상태 $st$ ∈ {`completed`, `in_progress`}",
+        "`in_progress` 행의 성적 $g$는 NULL"
+      ],
+      "ensure": [
+        "평균 성적 $ḡ_u$, 학점 상한 $L(u)$ ∈ {18, 21}, 이번 학기 학점 합 $cur_{u,k}$",
+        "$ḡ_u$는 `completed` 행만 사용 — 예시 학생 $ḡ_u$ = 11.5 / 3 = 3.83 → $L(u)$ = 18",
+        "경계 $ḡ_u$ = 4.0은 21학점 쪽"
+      ],
+      "eqs": [
+        {
+          "m": "$K_u$ = [ $g$ : $(u, ·, g, ·,$ `completed`$) ∈ E$ ],  $ḡ_u = (∑ K_u) / |K_u|$",
+          "label": "평균 성적"
+        },
+        {
+          "m": "$L(u) = 21$  ($ḡ_u ≥ 4.0$),  $L(u) = 18$  ($ḡ_u < 4.0$)",
+          "label": "학점 상한"
+        },
+        {
+          "m": "$P_{u,k}$ = [ $c$ : $(u, c, ·, k,$ `in_progress`$) ∈ E$ ],  $cur_{u,k} = ∑ [ cr(c) : c ∈ P_{u,k} ]$",
+          "label": "이번 학기 신청 학점"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**function** GetAverageGrade($u$)",
+          "i": 0,
+          "c": "`average_grade()`"
+        },
+        {
+          "t": "$K_u$ ← [$g$ : $(u, ·, g, ·,$ `completed`$) ∈ E$]",
+          "i": 1,
+          "c": "in_progress는 성적 NULL → 제외"
+        },
+        {
+          "t": "**if** $K_u = ∅$ **then return** 0.0",
+          "i": 1,
+          "c": "이수 0과목 → 18학점 (예시 가정)"
+        },
+        {
+          "t": "**return** $(∑ K_u) / |K_u|$",
+          "i": 1,
+          "c": "식 (4)"
+        },
+        {
+          "t": "**function** CreditLimit($ḡ$)",
+          "i": 0,
+          "c": "`credit_limit()`"
+        },
+        {
+          "t": "**if** $ḡ ≥ 4.0$ **then return** 21",
+          "i": 1,
+          "c": "식 (5) · 경계 4.0은 21"
+        },
+        {
+          "t": "**return** 18",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**function** GetCurrentCredits($u$, $k$)",
+          "i": 0,
+          "c": "`current_credits()`"
+        },
+        {
+          "t": "$P_{u,k}$ ← [$c$ : $(u, c, ·, k,$ `in_progress`$) ∈ E$]",
+          "i": 1,
+          "c": "같은 학기만 (예시 가정)"
+        },
+        {
+          "t": "**return** $∑ [ cr(c) : c ∈ P_{u,k} ]$",
+          "i": 1,
+          "c": "식 (6)"
+        }
+      ],
+      "note": "기준 4.0과 21 · 18학점은 TECH NOTES 값이고, 평균 3.83은 스크린샷의 이수 완료 성적 4.0 · 4.5 · 3.0으로 다시 계산한 값입니다. 예시 과목은 모두 3학점이라 단순 평균과 학점 가중 평균이 같습니다. 학생 B · C와 과목 X1–X8 · P1–P2는 상한 경계를 보이려고 만든 합성 데이터입니다. 이수 완료 과목이 없을 때 평균을 0.0(→ 18학점)으로 두는 처리와, 같은 학기의 in_progress만 더하는 합산 범위는 원본 기록이 없어 정한 예시 가정입니다.",
+      "code": {
+        "file": "registration.py",
+        "href": "/code/java-registration/registration.py",
+        "lang": "Python",
+        "title": "average_grade · credit_limit · current_credits — 식 (4)–(6)",
+        "rows": [
+          {
+            "n": 123,
+            "t": "GPA_THRESHOLD = 4.0          # 평균 성적 기준 (TECH NOTES)"
+          },
+          {
+            "n": 124,
+            "t": "CAP_HIGH, CAP_LOW = 21, 18   # 기준 이상 · 미만일 때 신청 학점 상한"
+          },
+          {
+            "n": 125,
+            "t": ""
+          },
+          {
+            "n": 126,
+            "t": ""
+          },
+          {
+            "n": 127,
+            "t": "def average_grade(rows: Iterable[Enrollment]) -> float:"
+          },
+          {
+            "n": 128,
+            "t": "    \"\"\"식 (4) — completed 과목 성적의 산술 평균 ḡ."
+          },
+          {
+            "n": 129,
+            "t": ""
+          },
+          {
+            "n": 130,
+            "t": "    in_progress 과목은 성적이 NULL이라 빠진다. 이수 완료 과목이"
+          },
+          {
+            "n": 131,
+            "t": "    없으면 0.0을 돌려 18학점 쪽이 된다 (예시 가정)."
+          },
+          {
+            "n": 132,
+            "t": "    \"\"\""
+          },
+          {
+            "n": 133,
+            "t": "    grades = [r.grade for r in rows if r.status == COMPLETED]"
+          },
+          {
+            "n": 134,
+            "t": "    return sum(grades) / len(grades) if grades else 0.0"
+          },
+          {
+            "n": 135,
+            "t": ""
+          },
+          {
+            "n": 136,
+            "t": ""
+          },
+          {
+            "n": 137,
+            "t": "def credit_limit(average: float) -> int:"
+          },
+          {
+            "n": 138,
+            "t": "    \"\"\"식 (5) — 평균 ≥ 4.0이면 21학점, 미만이면 18학점 (4.0은 21).\"\"\""
+          },
+          {
+            "n": 139,
+            "t": "    return CAP_HIGH if average >= GPA_THRESHOLD else CAP_LOW"
+          },
+          {
+            "n": 140,
+            "t": ""
+          },
+          {
+            "n": 141,
+            "t": ""
+          },
+          {
+            "n": 142,
+            "t": "def current_credits(rows: Iterable[Enrollment],"
+          },
+          {
+            "n": 143,
+            "t": "                    courses: dict[str, Course], semester: int) -> int:"
+          },
+          {
+            "n": 144,
+            "t": "    \"\"\"식 (6) — 학기 k의 in_progress 학점 합 (합산 범위는 예시 가정).\"\"\""
+          },
+          {
+            "n": 145,
+            "t": "    return sum(courses[r.course_id].credit for r in rows"
+          },
+          {
+            "n": 146,
+            "t": "               if r.status == IN_PROGRESS and r.semester == semester)"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 registration.py",
+        "title": "예시 학생 평균 3.83 → 18학점, 합성 학생으로 본 18 · 21학점 경계",
+        "section": "credit cap",
+        "rows": [
+          "예시 학생 completed 4.0 · 4.5 · 3.0 (in_progress 제외)",
+          "  ḡ = 11.5 / 3 = 3.83 < 4.0 → L = 18",
+          "합성 데이터 · 겹치지 않는 3학점 과목 X1–X8을 차례로 신청",
+          "학생 B  ḡ = 3.90 < 4.0 → L = 18",
+          "  승인 X1 X2 X3 X4 X5 X6 · 누적 3 6 9 12 15 18",
+          "  거절 X7 X8 · 18 + 3 = 21 > 18 (학점 상한)",
+          "학생 C  ḡ = 4.00 ≥ 4.0 → L = 21",
+          "  승인 X1 X2 X3 X4 X5 X6 X7 · 누적 3 6 9 12 15 18 21",
+          "  거절 X8 · 21 + 3 = 24 > 21 (학점 상한)"
+        ]
+      }
+    },
+    {
+      "title": "수강신청 검증 — enrollStudent",
+      "en": "Rule-Gated Enrollment: Duplicate, Conflict and Credit Checks",
+      "lead": "신청 하나를 중복 신청 · 시간표 충돌 · 학점 상한 세 관문에 통과시키고, 모두 통과한 신청만 in_progress로 기록합니다. 이 구현은 검사와 기록을 lock 하나로 묶어, 동시에 들어온 신청이 같은 남은 학점을 두 번 쓰지 못하게 합니다.",
+      "require": [
+        "학생 $u$, 신청 과목 $c$, 학기 $k$ — Java `enrollStudent(String, String, int)`",
+        "과목 DB $C$ (시간표 $σ_c$, 학점 $cr(c)$), 수강 기록 $E$"
+      ],
+      "ensure": [
+        "판정 ∈ {승인, 중복 신청, 시간표 충돌, 학점 상한} — 거절이면 첫 거절 이유 하나",
+        "승인이면 $E$ ← $E$ ∪ {$(u, c,$ NULL$, k,$ `in_progress`$)$}, 거절이면 $E$ 그대로",
+        "불변식: 처음 $E$에서 성립하고 $E$가 이 절차로만 바뀌면, $P_{u,k}$의 과목끼리 겹치지 않고 $cur_{u,k} ≤ L(u)$",
+        "시간 $O(|E| + |P_{u,k}| · s^2)$, $s$ = 과목당 TimeSlot 수"
+      ],
+      "eqs": [
+        {
+          "m": "$D_u = \\{ c′ : (u, c′, ·, ·, ·) ∈ E \\}$",
+          "label": "중복 판정 집합"
+        },
+        {
+          "m": "$Admit(u, c, k) ⇔ c ∉ D_u ∧ (∀ p ∈ P_{u,k} : ¬conflict(c, p)) ∧ cur_{u,k} + cr(c) ≤ L(u)$",
+          "label": "승인 조건"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**function** AvailableCourses($u$)",
+          "i": 0,
+          "c": "신청 화면 목록"
+        },
+        {
+          "t": "**return** [$c ∈ C$ : $(u, c, ·, ·,$ `completed`$) ∉ E$]",
+          "i": 1,
+          "c": "이수 완료 과목은 빠짐"
+        },
+        {
+          "t": "**procedure** EnrollStudent($u$, $c$, $k$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**with** `lock` **do**",
+          "i": 1,
+          "c": "검사 ~ 기록이 한 임계 구역 (예시 설계)"
+        },
+        {
+          "t": "**if** $c ∈ D_u$ **then return** 중복 신청",
+          "i": 2,
+          "c": "IsCourseEnrolled · 식 (7)"
+        },
+        {
+          "t": "**for each** $p ∈ P_{u,k}$ **do**",
+          "i": 2,
+          "c": "GetEnrolledCourses($u$, $k$)"
+        },
+        {
+          "t": "**if** IsTimeConflict($σ_c$, $σ_p$) **then return** 시간표 충돌($p$)",
+          "i": 3,
+          "c": "Algorithm 1"
+        },
+        {
+          "t": "$L$ ← CreditLimit(GetAverageGrade($u$))",
+          "i": 2,
+          "c": "Algorithm 2 · 식 (4) · (5)"
+        },
+        {
+          "t": "$cur$ ← GetCurrentCredits($u$, $k$)",
+          "i": 2,
+          "c": "식 (6)"
+        },
+        {
+          "t": "**if** $cur + cr(c) > L$ **then return** 학점 상한",
+          "i": 2,
+          "c": "식 (8)의 셋째 항이 거짓"
+        },
+        {
+          "t": "$E$ ← $E$ ∪ {$(u, c,$ NULL$, k,$ `in_progress`$)$}",
+          "i": 2,
+          "c": "AddEnrollment"
+        },
+        {
+          "t": "**return** 승인",
+          "i": 2,
+          "c": ""
+        }
+      ],
+      "note": "세 규칙과 in_progress 기록은 TECH NOTES 내용이고, 메서드 이름(enrollStudent · isCourseEnrolled · isScheduleConflict · getEnrolledCourses · getCurrentCredits · addEnrollment)은 원본 클래스 다이어그램에서 가져왔습니다. 신청 목록에서 이수 완료 과목이 빠지는 것은 스크린샷에서 본 동작입니다. 검사 순서(중복 → 충돌 → 상한)와 첫 거절 이유만 돌려주는 방식, completed 기록도 중복으로 보는 범위, lock으로 검사와 기록을 묶는 방식은 원본 기록이 없어 정한 예시 가정입니다. 예시 학생의 기록은 스크린샷 DB를 옮겨 적었고(학번은 'A'로 바꿈), 신청 순서는 예시입니다.",
+      "code": {
+        "file": "registration.py",
+        "href": "/code/java-registration/registration.py",
+        "lang": "Python",
+        "title": "EnrollmentService.enroll_student — 세 관문을 지난 신청만 in_progress로 기록",
+        "rows": [
+          {
+            "n": 271,
+            "t": "def enroll_student(self, student_id: str, course_id: str,"
+          },
+          {
+            "n": 272,
+            "t": "                   semester: int) -> Decision:"
+          },
+          {
+            "n": 273,
+            "t": "    \"\"\"Java: enrollStudent(String, String, int) — 세 관문 뒤 기록."
+          },
+          {
+            "n": 274,
+            "t": ""
+          },
+          {
+            "n": 275,
+            "t": "    검사와 기록을 한 lock 안에서 해, 동시에 들어온 신청이 같은"
+          },
+          {
+            "n": 276,
+            "t": "    남은 학점을 두 번 쓰지 못하게 한다 (예시 설계)."
+          },
+          {
+            "n": 277,
+            "t": "    \"\"\""
+          },
+          {
+            "n": 278,
+            "t": "    with self._lock:"
+          },
+          {
+            "n": 279,
+            "t": "        if self.is_course_enrolled(student_id, course_id):"
+          },
+          {
+            "n": 280,
+            "t": "            return Decision(Reason.DUPLICATE)"
+          },
+          {
+            "n": 281,
+            "t": "        other = self.is_schedule_conflict(student_id, course_id,"
+          },
+          {
+            "n": 282,
+            "t": "                                          semester)"
+          },
+          {
+            "n": 283,
+            "t": "        if other is not None:"
+          },
+          {
+            "n": 284,
+            "t": "            return Decision(Reason.CONFLICT, conflict_with=other)"
+          },
+          {
+            "n": 285,
+            "t": "        limit = credit_limit(self.students.get_average_grade(student_id))"
+          },
+          {
+            "n": 286,
+            "t": "        cur = self.get_current_credits(student_id, semester)"
+          },
+          {
+            "n": 287,
+            "t": "        if cur + self.get_course_credits(course_id) > limit:"
+          },
+          {
+            "n": 288,
+            "t": "            return Decision(Reason.CREDIT_LIMIT, current=cur,"
+          },
+          {
+            "n": 289,
+            "t": "                            limit=limit)"
+          },
+          {
+            "n": 290,
+            "t": "        self.add_enrollment(student_id, course_id, semester)"
+          },
+          {
+            "n": 291,
+            "t": "        return Decision(Reason.OK, current=cur, limit=limit)"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 registration.py",
+        "title": "예시 학생의 1학기 신청 다섯 건",
+        "section": "enroll",
+        "rows": [
+          "예시 학생 · 1학기 신청 (기록: 스크린샷 DB 재입력, 순서: 예시)",
+          "completed 1005 1004 1001 · in_progress 1008 · L = 18",
+          "신청 목록(이수 완료 제외): 1002 1003 1006 1007 1008",
+          "1008  거절  중복 신청 (기존 in_progress)",
+          "1002  거절  시간표 충돌 ← 1008 Tue·Thu 14:00-14:30",
+          "1007  거절  시간표 충돌 ← 1008 Tue·Thu 14:00-14:30",
+          "1003  승인  3 + 3 = 6 ≤ 18",
+          "1006  승인  6 + 3 = 9 ≤ 18",
+          "1학기 in_progress 1008 1003 1006 · 9학점 ≤ 18"
+        ]
+      }
+    }
+  ],
+  "pixhawk-drone": [
+    {
+      "title": "GPS 웨이포인트 추종 (원리 구현)",
+      "en": "Great-Circle Waypoint Following with Wrapped Heading Error and Saturated Proportional Yaw-Rate Control",
+      "lead": "기록에 남은 GPS · Mission Planner 경로 설정과 실제 환경의 경로 추종을, 비행 경로를 웨이포인트 목록으로 두고 GPS 위치만으로 차례로 따라가는 문제로 모델링해 원리를 구현했습니다. 매 주기 haversine 거리와 초기 방위각을 구해 (−180°, 180°]로 정규화한 방위 오차에 비례하는 요 각속도로 기수를 돌리고, 수용 반경 안에 들면 다음 웨이포인트로 넘어갑니다.",
+      "require": [
+        "웨이포인트 $W_1, …, W_K$ ($K ≥ 1$), $W_i = (φ_i, λ_i)$ [°] — 지상국(Mission Planner)에서 정한 비행 경로의 모델",
+        "출발 위치 $p_0 = (φ_0, λ_0)$, 기수 $ψ_0$ [°] — 북 0°, 시계 방향",
+        "이득 $K_{ψ}$ [1/s], 요 각속도 한계 $r_{max}$ [°/s], 수용 반경 $R_{acc}$ [m]",
+        "점질량 모델: 속력 $v$ [m/s], 주기 $Δt$ [s], 시간 상한 $T = NΔt$ [s], 지구 반지름 $R_E$ (구면 근사)"
+      ],
+      "ensure": [
+        "전환 기록 $S$ — 원소 $(i, t_i, d_i)$, $i$는 1 → $K$ 순서로만 증가, 모든 $d_i < R_{acc}$",
+        "완료 — $t < T$ 안에 $W_K$까지 전환, 그렇지 않으면 미완료",
+        "불변식: $e ∈ (−180°, 180°]$,  $|r| ≤ r_{max}$,  $ψ ∈ [0°, 360°)$",
+        "명제: 평면 · 연속 시간 근사에서 $d$가 일정한 궤도(목표 중심의 원)는 $|e| = 90°$, $d = ρ$뿐 (식 (6)) → $R_{acc} > ρ$로 설계; $R_{acc} < ρ$이면 그 원에 갇힘 (단위 테스트)",
+        "비용: 주기당 삼각함수 상수 번, 전환은 모두 합쳐 $K$번 — 전체 $O(N + K)$"
+      ],
+      "eqs": [
+        {
+          "m": "$a = sin^2(Δφ / 2) + cos φ cos φ_i sin^2(Δλ / 2)$,  $d = 2R_E · atan2(√a, √(1 − a))$,  $Δφ = φ_i − φ$, $Δλ = λ_i − λ$",
+          "label": "haversine 거리 — 현재 위치에서 웨이포인트까지"
+        },
+        {
+          "m": "$β = atan2(sin Δλ cos φ_i,  cos φ sin φ_i − sin φ cos φ_i cos Δλ)$  mod 360°",
+          "label": "초기 방위각 — 북 0°, 시계 방향"
+        },
+        {
+          "m": "$e = wrap(β − ψ)$:  $e ≡ β − ψ$ (mod 360°),  $e ∈ (−180°, 180°]$",
+          "label": "방위 오차 — 짧은 쪽 회전"
+        },
+        {
+          "m": "$r = clip(K_{ψ} · e, −r_{max}, r_{max})$",
+          "label": "포화 비례 요 각속도 명령"
+        },
+        {
+          "m": "$sin φ' = sin φ cos δ + cos φ sin δ cos ψ$,  $λ' = λ + atan2(sin ψ sin δ cos φ, cos δ − sin φ sin φ')$,  $δ = vΔt / R_E$",
+          "label": "구면 전진 Dest — 합성 시뮬레이션"
+        },
+        {
+          "m": "$ḋ = −v cos e$,  $ė = v sin e / d − r$  ⇒  원 궤도: $|e| = 90°$,  $d = ρ = v / min(K_{ψ}·90°, r_{max})$",
+          "label": "원 궤도 조건 — 평면 근사, 각속도는 rad/s"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** FollowMission($W_{1..K}$, $p_0$, $ψ_0$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$i ← 1$;  $p ← p_0$;  $ψ ← ψ_0$;  $S ←$ 빈 목록",
+          "i": 1,
+          "c": "$S$: 전환 기록 (코드의 `switches`)"
+        },
+        {
+          "t": "**for** $n ← 0$ **to** $N − 1$ **do**",
+          "i": 1,
+          "c": "$N = T / Δt$,  $t ← nΔt$"
+        },
+        {
+          "t": "$(d, β) ←$ NavTo($p$, $W_i$)",
+          "i": 2,
+          "c": "식 (1) · (2)"
+        },
+        {
+          "t": "**while** $d < R_{acc}$ **do**",
+          "i": 2,
+          "c": "수용 원 안 → 전환"
+        },
+        {
+          "t": "$S$에 $(i, t, d)$ 추가;  $i ← i + 1$",
+          "i": 3,
+          "c": "$(i, t_i, d_i)$"
+        },
+        {
+          "t": "**if** $i > K$ **then return** (완료, $S$)",
+          "i": 3,
+          "c": "$W_K$까지 전환"
+        },
+        {
+          "t": "$(d, β) ←$ NavTo($p$, $W_i$)",
+          "i": 3,
+          "c": "다음 $W_i$도 원 안이면 같은 주기에 전환"
+        },
+        {
+          "t": "$e ← wrap(β − ψ)$",
+          "i": 2,
+          "c": "식 (3), 짧은 쪽 회전"
+        },
+        {
+          "t": "$r ← clip(K_{ψ} · e, −r_{max}, r_{max})$",
+          "i": 2,
+          "c": "식 (4), 요 각속도 명령"
+        },
+        {
+          "t": "$ψ ← (ψ + rΔt)$ mod 360°",
+          "i": 2,
+          "c": "합성 시뮬레이션: 점질량 요 적분"
+        },
+        {
+          "t": "$p ←$ Dest($p$, $ψ$, $vΔt$)",
+          "i": 2,
+          "c": "식 (5), 갱신한 기수로 구면 전진"
+        },
+        {
+          "t": "**return** (미완료, $S$)",
+          "i": 1,
+          "c": "시간 상한 $T$ 도달"
+        },
+        {
+          "t": "**function** NavTo($p$, $W$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**return** $(d, β)$",
+          "i": 1,
+          "c": "식 (1)의 거리 $d$, 식 (2)의 방위각 $β$"
+        }
+      ],
+      "note": "원리 구현 · 합성 데이터 · 예시 값 — Pixhawk 펌웨어(ArduPilot / PX4 여부)와 비행 모드 · 텔레메트리 · 비행 로그는 자료에 없어, 이 코드는 펌웨어의 제어기가 아니라 GPS 웨이포인트 추종의 원리를 포트폴리오용으로 새로 구현한 것입니다. 웨이포인트 5개는 (0°, 0°) 부근의 가상 좌표이고, v = 4 m/s, Δt = 0.1 s, K_ψ = 1.0 /s, r_max = 60°/s, R_acc = 5 m, T = 300 s, ψ_0 = 270°와 점질량 운동 모델(수평면, 고도 · 바람 무시)은 예시 값이며, 지구는 반지름 R_E = 6,371 km의 구로 근사했습니다. wrap 생략은 비교를 위해 일부러 뺀 실행으로, 정북의 W_1이 방위 0° / 360° 경계에 걸려 e = β − ψ가 −180° 부근과 +180° 부근을 오가고 기체가 W_1을 등진 채 멀어집니다.",
+      "code": {
+        "file": "gps_waypoint.py",
+        "href": "/code/pixhawk-drone/gps_waypoint.py",
+        "lang": "Python",
+        "title": "(−180°, 180°] wrap과 수용 반경 전환을 담은 추종 루프",
+        "rows": [
+          {
+            "n": 150,
+            "t": "def wrap180(x):"
+          },
+          {
+            "n": 151,
+            "t": "    \"\"\"식 (3): 각 x [°]를 (−180°, 180°]로 — 짧은 쪽 회전 방향.\"\"\""
+          },
+          {
+            "n": 152,
+            "t": "    e = math.remainder(x, 360.0)        # x − 360°·round(x / 360°), 정확"
+          },
+          {
+            "n": 153,
+            "t": "    return 180.0 if e == -180.0 else e  # 경계 −180°는 180°로"
+          },
+          {
+            "n": 154,
+            "t": ""
+          },
+          {
+            "n": 155,
+            "t": ""
+          },
+          {
+            "n": 156,
+            "t": "def follow_mission(wps, p0, psi0, cfg=CFG, wrap=True):"
+          },
+          {
+            "n": 157,
+            "t": "    \"\"\"Algorithm 1: W_1 … W_K(K ≥ 1)를 차례로 추종 (합성 시뮬레이션).\"\"\""
+          },
+          {
+            "n": 158,
+            "t": "    if not wps:"
+          },
+          {
+            "n": 159,
+            "t": "        raise ValueError(\"웨이포인트가 하나 이상 있어야 한다 (K ≥ 1)\")"
+          },
+          {
+            "n": 160,
+            "t": "    p, psi, i, switches, trace = tuple(p0), mod360(psi0), 0, [], []"
+          },
+          {
+            "n": 161,
+            "t": "    for n in range(cfg.n_steps):                        # N = T / Δt"
+          },
+          {
+            "n": 162,
+            "t": "        t = n * cfg.dt"
+          },
+          {
+            "n": 163,
+            "t": "        d, beta = nav_to(p, wps[i])                     # 식 (1) · (2)"
+          },
+          {
+            "n": 164,
+            "t": "        while d < cfg.r_acc:                            # 수용 원 안"
+          },
+          {
+            "n": 165,
+            "t": "            switches.append((i + 1, t, d))              # (i, t_i, d_i)"
+          },
+          {
+            "n": 166,
+            "t": "            i += 1"
+          },
+          {
+            "n": 167,
+            "t": "            if i == len(wps):                           # W_K까지 전환"
+          },
+          {
+            "n": 168,
+            "t": "                return _result(True, t, p, switches, trace)"
+          },
+          {
+            "n": 169,
+            "t": "            d, beta = nav_to(p, wps[i])                 # 다음 W_i"
+          },
+          {
+            "n": 170,
+            "t": "        e = wrap180(beta - psi) if wrap else beta - psi  # 식 (3)"
+          },
+          {
+            "n": 171,
+            "t": "        r = min(max(cfg.k_psi * e, -cfg.r_max), cfg.r_max)  # 식 (4)"
+          },
+          {
+            "n": 172,
+            "t": "        trace.append((t, *p, psi, e, r))"
+          },
+          {
+            "n": 173,
+            "t": "        psi = mod360(psi + r * cfg.dt)                  # 점질량: 요 적분"
+          },
+          {
+            "n": 174,
+            "t": "        p = destination(p, psi, cfg.v * cfg.dt)         # 식 (5)"
+          },
+          {
+            "n": 175,
+            "t": "    return _result(False, cfg.t_max, p, switches, trace)  # 상한 T"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 gps_waypoint.py",
+        "title": "합성 임무 5점 — 구간 길이 · 전환 시각 · 전환 거리와, wrap을 뺀 비교 실행",
+        "section": "mission",
+        "rows": [
+          "합성 임무 · (0°, 0°) 부근 가상 좌표 · 모든 값 예시",
+          "v 4 m/s · Δt 0.1 s · K_ψ 1.0/s · r_max 60°/s · T 300 s",
+          "R_acc 5 m > ρ = v / min(K_ψ·90°, r_max) = 3.82 m",
+          " i    φ_i [°]    λ_i [°]  L_i [m]  t_i [s]  d_i [m]",
+          " 1   0.000450   0.000000     50.0     11.9     4.91",
+          " 2   0.000450   0.000450     50.0     23.8     4.99",
+          " 3   0.000000   0.000450     50.0     35.7     4.80",
+          " 4   0.000225   0.000225     35.4     44.1     4.81",
+          " 5   0.000000   0.000000     35.4     52.3     4.76",
+          "임무 완료 5/5 · t = 52.3 s · 비행 209.2 m · 최대 |r| 60°/s",
+          "출발 e = wrap(β_1 − ψ_0) = +90° (wrap 생략 시 −270°)",
+          "wrap 생략: 미완료 0/5 · 300 s 뒤 W_1까지 1223.9 m"
+        ]
+      }
+    }
+  ],
+  "pressure-clicker": [
+    {
+      "title": "채널별 정규화와 구간 강도 · 변동성",
+      "en": "Per-Channel Min–Max Normalization and Windowed Intensity–Variability Features",
+      "lead": "손잡이 압력센서 4채널의 전압 · 디지털 값을 압력 단위로 바꾸고 최소 · 최대 기준으로 스케일을 통일한 뒤, 시간 구간 T 동안의 평균 압력 μ_i로 행동의 크기를, 표준편차 σ_i로 불안정성을 채널마다 잽니다.",
+      "require": [
+        "압력 $P_i(t)$, $i ∈ \\{1, 2, 3, 4\\}$, $t = 1, …, T$ — 손잡이 압력센서 4채널",
+        "정규화 기준 $P_{min} < P_{max}$ (예시 값), 구간 길이 $T$ [샘플]"
+      ],
+      "ensure": [
+        "정규화 신호 $x_i(t)$, 평균 압력 $μ_i$, 압력 변동성 $σ_i$ (채널마다)",
+        "명제(Bhatia–Davis): 모든 $t$에서 $P_{min} ≤ P_i(t) ≤ P_{max}$이면 $0 ≤ x_i(t) ≤ 1$이고 $σ_i^2 ≤ μ_i(1 − μ_i) ≤ 1/4$",
+        "비용: $Θ(T)$ — 채널 4개 × 샘플 $T$개, 원소마다 상수 번 연산"
+      ],
+      "eqs": [
+        {
+          "m": "$x_i(t) = (P_i(t) − P_{min}) / (P_{max} − P_{min}),  i ∈ \\{1, 2, 3, 4\\}$",
+          "label": "최소 · 최대 정규화"
+        },
+        {
+          "m": "$μ_i = (1/T) ∑_{t=1}^{T} x_i(t)$",
+          "label": "평균 압력"
+        },
+        {
+          "m": "$σ_i = √( (1/T) ∑_{t=1}^{T} (x_i(t) − μ_i)^2 )$",
+          "label": "압력 변동성 (모표준편차)"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** WindowFeatures($P$; $P_{min}$, $P_{max}$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**if** $P_{max} ≤ P_{min}$ **then** **error**",
+          "i": 1,
+          "c": "0으로 나누기 방지"
+        },
+        {
+          "t": "**for each** 채널 $i ∈ \\{1, 2, 3, 4\\}$ **do**",
+          "i": 1,
+          "c": "코드는 4채널을 한 번에 벡터로"
+        },
+        {
+          "t": "**for** $t ← 1$ **to** $T$ **do**",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$x_i(t) ← (P_i(t) − P_{min}) / (P_{max} − P_{min})$",
+          "i": 3,
+          "c": "식 (1), 범위 밖도 자르지 않음"
+        },
+        {
+          "t": "$μ_i ← (1/T) ∑_t x_i(t)$",
+          "i": 2,
+          "c": "식 (2)"
+        },
+        {
+          "t": "$σ_i ← √((1/T) ∑_t (x_i(t) − μ_i)^2)$",
+          "i": 2,
+          "c": "식 (3), $1/T$ — 모표준편차"
+        },
+        {
+          "t": "**return** $x$, $μ_i$, $σ_i$  ($i = 1, …, 4$)",
+          "i": 1,
+          "c": ""
+        }
+      ],
+      "note": "예시 값 · 합성 데이터 — P_min = 0 kPa, P_max = 40 kPa, 샘플링 주파수 f_s = 50 Hz, 구간 T = 250 샘플(5 s)은 자료에 없어 예시로 골랐습니다(압력 단위 kPa도 예시). 전압 · 디지털 값을 압력으로 바꾸는 변환식은 센서 모델에 달려 있어 자료에 없으므로, 이 코드는 합성 신호를 처음부터 압력 단위로 만듭니다. 범위 밖 값을 자르지 않는 것은 이 구현의 선택입니다.",
+      "code": {
+        "file": "behavior_score.py",
+        "href": "/code/pressure-clicker/behavior_score.py",
+        "lang": "Python",
+        "title": "식 (1) ~ (3): 최소 · 최대 정규화와 구간 평균 · 모표준편차",
+        "rows": [
+          {
+            "n": 53,
+            "t": "def normalize(P, p_min=P_MIN, p_max=P_MAX):"
+          },
+          {
+            "n": 54,
+            "t": "    \"\"\"식 (1): x_i(t) = (P_i(t) − P_min) / (P_max − P_min)."
+          },
+          {
+            "n": 55,
+            "t": ""
+          },
+          {
+            "n": 56,
+            "t": "    P: (4, T) 또는 한 채널 (T,). p_min · p_max: 스칼라 또는 채널별 (4,)."
+          },
+          {
+            "n": 57,
+            "t": "    범위 밖 값은 자르지 않는다(식 그대로) — 범위 안이면 x ∈ [0, 1]."
+          },
+          {
+            "n": 58,
+            "t": "    \"\"\""
+          },
+          {
+            "n": 59,
+            "t": "    P = np.asarray(P, dtype=float)"
+          },
+          {
+            "n": 60,
+            "t": "    lo = np.reshape(np.asarray(p_min, dtype=float), (-1, 1))"
+          },
+          {
+            "n": 61,
+            "t": "    hi = np.reshape(np.asarray(p_max, dtype=float), (-1, 1))"
+          },
+          {
+            "n": 62,
+            "t": "    if np.any(hi <= lo):"
+          },
+          {
+            "n": 63,
+            "t": "        raise ValueError(\"P_max는 P_min보다 커야 합니다\")"
+          },
+          {
+            "n": 64,
+            "t": "    return ((P - lo) / (hi - lo)).reshape(P.shape)   # 입력 모양 유지"
+          },
+          {
+            "n": 65,
+            "t": ""
+          },
+          {
+            "n": 66,
+            "t": ""
+          },
+          {
+            "n": 67,
+            "t": "def window_stats(x):"
+          },
+          {
+            "n": 68,
+            "t": "    \"\"\"식 (2) · (3): 구간 T의 평균 μ_i와 모표준편차 σ_i (1/T, ddof = 0)."
+          },
+          {
+            "n": 69,
+            "t": ""
+          },
+          {
+            "n": 70,
+            "t": "    x: (..., T). 마지막 축이 시간 — 4채널을 한 번에 계산한다."
+          },
+          {
+            "n": 71,
+            "t": "    \"\"\""
+          },
+          {
+            "n": 72,
+            "t": "    x = np.asarray(x, dtype=float)"
+          },
+          {
+            "n": 73,
+            "t": "    T = x.shape[-1]"
+          },
+          {
+            "n": 74,
+            "t": "    mu = x.sum(axis=-1) / T                            # 식 (2)"
+          },
+          {
+            "n": 75,
+            "t": "    dev = x - mu[..., None]"
+          },
+          {
+            "n": 76,
+            "t": "    sigma = np.sqrt((dev ** 2).sum(axis=-1) / T)       # 식 (3)"
+          },
+          {
+            "n": 77,
+            "t": "    return mu, sigma"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 behavior_score.py",
+        "title": "합성 세션 A의 채널별 μ_i · σ_i — 명제의 두 부등식 확인",
+        "section": "features",
+        "rows": [
+          "합성 세션 A (예시 신호) · f_s = 50 Hz · T = 250 (5.0 s)",
+          "P_min = 0, P_max = 40 kPa (예시 값) · i = 압력센서 1–4",
+          "  i   min x_i   max x_i       μ_i       σ_i",
+          "  1     0.029     0.580     0.151     0.164",
+          "  2     0.031     0.536     0.133     0.137",
+          "  3     0.028     0.409     0.115     0.106",
+          "  4     0.031     0.281     0.091     0.066",
+          "0 ≤ x_i ≤ 1: 참 · σ_i² ≤ μ_i(1 − μ_i) ≤ 1/4: 참",
+          "채널 평균(식 8) μ = 0.122, σ = 0.118"
+        ]
+      }
+    },
+    {
+      "title": "DFT 피크 주파수와 반응 지연",
+      "en": "DC-Excluded DFT Peak Frequency and First-Crossing Response Latency",
+      "lead": "누름이 일정한 주기로 반복되면 주파수 영역의 한 지점에 피크가 생기므로, 신호의 DFT 진폭이 가장 큰 주파수를 반복 주기의 지표 f_peak로 잡습니다. 반응 지연은 자극이 주어진 뒤 신호가 임계값 τ를 처음 넘기까지 걸린 시간입니다.",
+      "require": [
+        "단일 신호 $x(t)$, $t = 0, …, T − 1$ — 이 구현은 4채널 평균 $x̄(t) = (1/4) ∑_i x_i(t)$ (예시)",
+        "샘플링 주파수 $f_s$, 자극 시각 $t_{stimulus}$ [샘플], 임계값 $τ$ (예시 값)"
+      ],
+      "ensure": [
+        "피크 주파수 $f_{peak}$ [Hz] — 해상도 $f_s / T$, 상수 신호면 $0$",
+        "반응 지연 $Latency ≥ 0$ [s], 교차가 없으면 **none**(무응답)",
+        "성질: 상수 $c$를 더해도 $f_{peak}$ 불변 — $f ≠ 0$인 $X(f)$는 $c$와 무관",
+        "비용: FFT $O(T log T)$ (식 (4)의 직접 합은 $O(T^2)$), 지연 탐색 $O(T)$"
+      ],
+      "eqs": [
+        {
+          "m": "$X(f) = ∑_{t=0}^{T−1} x(t) · e^{−j2πft/T},  f = 0, 1, …, T − 1$",
+          "label": "이산 푸리에 변환"
+        },
+        {
+          "m": "$f_{peak} = (f_s / T) · argmax_{1 ≤ f ≤ ⌊T/2⌋} |X(f)|$",
+          "label": "피크 주파수 (DC 제외)"
+        },
+        {
+          "m": "$Latency = (t_{response} − t_{stimulus}) / f_s$",
+          "label": "반응 지연"
+        },
+        {
+          "m": "$t_{response} = min \\{t ≥ t_{stimulus} : x(t) > τ\\}$",
+          "label": "첫 임계값 교차"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**function** PeakFrequency($x$; $f_s$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**if** $T < 2$ **then** **error**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**if** $x$가 상수 **then return** $0$",
+          "i": 1,
+          "c": "변동 없음 → 반복 없음"
+        },
+        {
+          "t": "$|X(f)| ← |FFT(x)|$,  $f = 0, …, ⌊T/2⌋$",
+          "i": 1,
+          "c": "식 (4), 실수 신호라 절반만"
+        },
+        {
+          "t": "$k^{*} ← argmax_{1 ≤ f ≤ ⌊T/2⌋} |X(f)|$",
+          "i": 1,
+          "c": "DC 제외 · 동률이면 작은 $f$"
+        },
+        {
+          "t": "**return** $k^{*} · f_s / T$",
+          "i": 1,
+          "c": "식 (5), 칸 번호 → Hz"
+        },
+        {
+          "t": "**function** ResponseLatency($x$, $t_{stimulus}$; $τ$, $f_s$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**if** $t_{stimulus} < 0$ **then** **error**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for** $t ← t_{stimulus}$ **to** $T − 1$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**if** $x(t) > τ$ **then**",
+          "i": 2,
+          "c": "엄격한 부등호 — $x(t) = τ$는 교차 아님"
+        },
+        {
+          "t": "**return** $(t − t_{stimulus}) / f_s$",
+          "i": 3,
+          "c": "식 (6) · (7), 첫 교차"
+        },
+        {
+          "t": "**return** **none**",
+          "i": 1,
+          "c": "구간 안에 교차 없음 → 무응답"
+        }
+      ],
+      "note": "예시 값 · 합성 데이터 — τ = 0.20, f_s = 50 Hz, T = 250은 자료에 없어 예시로 골랐습니다. 슬라이드의 X(f)는 채널 첨자 없는 신호 x(t) 하나에 대한 식이어서, 4채널을 x̄(t) 하나로 묶는 방법(채널 평균)은 이 구현의 선택입니다. DC(f = 0) 제외, 동률 · 상수 신호 · 무응답 처리, t_response를 자극 시각부터 찾은 첫 교차로 읽은 것, f_peak의 Hz 환산과 샘플 번호 차이를 f_s로 나눠 Latency를 초로 바꾼 것(식 (6); 슬라이드 식은 Latency = t_response − t_stimulus)도 이 구현의 선택이며, FFT 결과가 식 (4)의 직접 합과 같은지는 테스트로 확인합니다. 출력의 rate · delay는 합성 신호에 넣은 설정값입니다.",
+      "code": {
+        "file": "behavior_score.py",
+        "href": "/code/pressure-clicker/behavior_score.py",
+        "lang": "Python",
+        "title": "식 (4) ~ (7): DC를 뺀 FFT 피크와 첫 임계값 교차",
+        "rows": [
+          {
+            "n": 83,
+            "t": "def dft_magnitude(x):"
+          },
+          {
+            "n": 84,
+            "t": "    \"\"\"식 (4)의 |X(f)|, f = 0 … ⌊T/2⌋ (FFT, O(T log T)).\"\"\""
+          },
+          {
+            "n": 85,
+            "t": "    return np.abs(np.fft.rfft(x))          # 실수 신호: |X(f)| = |X(T − f)|"
+          },
+          {
+            "n": 86,
+            "t": ""
+          },
+          {
+            "n": 87,
+            "t": ""
+          },
+          {
+            "n": 88,
+            "t": "def peak_frequency(x, fs=FS):"
+          },
+          {
+            "n": 89,
+            "t": "    \"\"\"식 (5): DC(f = 0)를 뺀 |X(f)| 최대 칸 → f_peak [Hz].\"\"\""
+          },
+          {
+            "n": 90,
+            "t": "    x = np.asarray(x, dtype=float)"
+          },
+          {
+            "n": 91,
+            "t": "    if x.ndim != 1 or x.size < 2:"
+          },
+          {
+            "n": 92,
+            "t": "        raise ValueError(\"x는 1차원, 샘플 2개 이상이어야 합니다\")"
+          },
+          {
+            "n": 93,
+            "t": "    if np.all(x == x[0]):"
+          },
+          {
+            "n": 94,
+            "t": "        return 0.0                         # 변동 없음 → 반복 없음"
+          },
+          {
+            "n": 95,
+            "t": "    mag = dft_magnitude(x)"
+          },
+          {
+            "n": 96,
+            "t": "    k = 1 + int(np.argmax(mag[1:]))        # DC 제외, 동률이면 작은 f"
+          },
+          {
+            "n": 97,
+            "t": "    return k * fs / x.size                 # 칸 번호 → Hz (해상도 f_s/T)"
+          },
+          {
+            "n": 98,
+            "t": ""
+          },
+          {
+            "n": 99,
+            "t": ""
+          },
+          {
+            "n": 100,
+            "t": "def response_latency(x, t_stim, tau=TAU, fs=FS):"
+          },
+          {
+            "n": 101,
+            "t": "    \"\"\"식 (6) · (7): 자극 뒤 처음 x(t) > τ까지의 시간 [s], 없으면 None.\"\"\""
+          },
+          {
+            "n": 102,
+            "t": "    x = np.asarray(x, dtype=float)"
+          },
+          {
+            "n": 103,
+            "t": "    if x.ndim != 1 or t_stim < 0:"
+          },
+          {
+            "n": 104,
+            "t": "        raise ValueError(\"x는 1차원, t_stimulus는 0 이상이어야 합니다\")"
+          },
+          {
+            "n": 105,
+            "t": "    above = np.flatnonzero(x[t_stim:] > tau)       # 엄격한 >"
+          },
+          {
+            "n": 106,
+            "t": "    if above.size == 0:"
+          },
+          {
+            "n": 107,
+            "t": "        return None"
+          },
+          {
+            "n": 108,
+            "t": "    return above[0] / fs                   # (t_response − t_stimulus) / f_s"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 behavior_score.py",
+        "title": "합성 세션 세 개 — 신호에 넣은 반복 · 지연과 계산 값 비교",
+        "section": "rhythm",
+        "rows": [
+          "합성 세션 (예시 신호) · x̄ = 4채널 평균 · τ = 0.20 (예시)",
+          "rate · delay = 합성 신호에 넣은 설정값",
+          "         rate    f_peak     delay   Latency",
+          "  A    2.0 Hz    2.0 Hz    0.40 s    0.46 s",
+          "  B    1.3 Hz    1.4 Hz    0.90 s    0.98 s",
+          "  C    3.0 Hz    3.0 Hz    0.25 s    0.30 s",
+          "주파수 해상도 f_s/T = 0.2 Hz · B의 1.3 Hz는 1.2 · 1.4 Hz 칸 사이",
+          "A: DC를 넣으면 argmax 칸 = 0 (|X(0)| = 30.6 > |X(10)| = 15.0)",
+          "   칸 10 = f_peak 2.0 Hz · |X(0)| = T·μ = 30.6",
+          "Latency − delay = 첫 누름이 시작해 τ를 넘기까지"
+        ]
+      }
+    },
+    {
+      "title": "가중합 행동 지수 BS",
+      "en": "A Weighted Linear Behavior Score over Four Window Features",
+      "lead": "매주 상태를 기록하기 위해 네 지표를 가중합해 행동 지수 BS 하나로 묶습니다. Latency 항만 빼므로 다른 지표가 같으면 반응이 늦을수록 BS가 작아지고, 가중치 w1–w4는 설계 변수로 둡니다.",
+      "require": [
+        "원 압력 $P$ (4 × $T$), 자극 시각 $t_{stimulus}$",
+        "가중치 $w_1, w_2, w_3, w_4$ — 설계 변수 (예시 값은 모두 양수)"
+      ],
+      "ensure": [
+        "행동 지수 $BS ∈ ℝ$, 무응답($Latency$ = **none**)이면 **none**",
+        "성질: BS는 네 지표의 선형식 — $∂BS/∂Latency = −w_4$ ($w_4 > 0$이면 지연이 길수록 BS 감소)",
+        "비용: 원 신호부터 $O(T log T)$ — FFT가 지배"
+      ],
+      "eqs": [
+        {
+          "m": "$μ = (1/4) ∑_{i=1}^{4} μ_i,  σ = (1/4) ∑_{i=1}^{4} σ_i$",
+          "label": "채널 집계 (예시)"
+        },
+        {
+          "m": "$BS = w_1 · μ + w_2 · σ + w_3 · f_{peak} − w_4 · Latency$",
+          "label": "행동 지수"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** BehaviorScore($P$, $t_{stimulus}$; $w$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$x$, $μ_i$, $σ_i$ ← WindowFeatures($P$; $P_{min}$, $P_{max}$)",
+          "i": 1,
+          "c": "Algorithm 1"
+        },
+        {
+          "t": "$μ ← (1/4) ∑_i μ_i$;  $σ ← (1/4) ∑_i σ_i$",
+          "i": 1,
+          "c": "식 (8), 예시 집계"
+        },
+        {
+          "t": "$x̄(t) ← (1/4) ∑_i x_i(t)$",
+          "i": 1,
+          "c": "단일 신호 — 예시 집계"
+        },
+        {
+          "t": "$f_{peak}$ ← PeakFrequency($x̄$; $f_s$)",
+          "i": 1,
+          "c": "Algorithm 2"
+        },
+        {
+          "t": "$L$ ← ResponseLatency($x̄$, $t_{stimulus}$; $τ$, $f_s$)",
+          "i": 1,
+          "c": "Algorithm 2"
+        },
+        {
+          "t": "**if** $L$ = **none** **then return** **none**",
+          "i": 1,
+          "c": "무응답 — 점수를 매기지 않음"
+        },
+        {
+          "t": "**return** $w_1 μ + w_2 σ + w_3 f_{peak} − w_4 L$",
+          "i": 1,
+          "c": "식 (9)"
+        }
+      ],
+      "note": "예시 값 · 합성 데이터 — 가중치 w1–w4는 자료에서 설계 변수로만 정해져 있어 w = (1.0, 1.0, 0.1 s, 0.5 s⁻¹)를 예시로 골랐고, 4채널 μ_i · σ_i를 μ · σ로 묶는 방법(채널 평균)도 이 구현의 선택입니다. 출력의 BS는 합성 신호에 대한 계산 예시이며 측정 결과나 평가 · 진단 기준이 아닙니다.",
+      "code": {
+        "file": "behavior_score.py",
+        "href": "/code/pressure-clicker/behavior_score.py",
+        "lang": "Python",
+        "title": "식 (8) · (9): 4채널 집계(예시)와 BS 가중합 — 무응답이면 None",
+        "rows": [
+          {
+            "n": 114,
+            "t": "def score_terms(mu, sigma, f_peak, latency, w=WEIGHTS):"
+          },
+          {
+            "n": 115,
+            "t": "    \"\"\"식 (9)의 네 항 (w1·μ, w2·σ, w3·f_peak, w4·Latency).\"\"\""
+          },
+          {
+            "n": 116,
+            "t": "    w1, w2, w3, w4 = w"
+          },
+          {
+            "n": 117,
+            "t": "    return w1 * mu, w2 * sigma, w3 * f_peak, w4 * latency"
+          },
+          {
+            "n": 118,
+            "t": ""
+          },
+          {
+            "n": 119,
+            "t": ""
+          },
+          {
+            "n": 120,
+            "t": "def behavior_score(mu, sigma, f_peak, latency, w=WEIGHTS):"
+          },
+          {
+            "n": 121,
+            "t": "    \"\"\"식 (9): BS = w1·μ + w2·σ + w3·f_peak − w4·Latency (무응답 → None).\"\"\""
+          },
+          {
+            "n": 122,
+            "t": "    if latency is None:"
+          },
+          {
+            "n": 123,
+            "t": "        return None"
+          },
+          {
+            "n": 124,
+            "t": "    a, b, c, d = score_terms(mu, sigma, f_peak, latency, w)"
+          },
+          {
+            "n": 125,
+            "t": "    return a + b + c - d"
+          },
+          {
+            "n": 126,
+            "t": ""
+          },
+          {
+            "n": 127,
+            "t": ""
+          },
+          {
+            "n": 128,
+            "t": "def session_features(P, t_stim, tau=TAU, fs=FS, w=WEIGHTS):"
+          },
+          {
+            "n": 129,
+            "t": "    \"\"\"원 압력 P (4, T) → 네 지표와 BS. 채널 집계는 평균(예시).\"\"\""
+          },
+          {
+            "n": 130,
+            "t": "    x = normalize(P)                                   # Algorithm 1"
+          },
+          {
+            "n": 131,
+            "t": "    mu_i, sigma_i = window_stats(x)"
+          },
+          {
+            "n": 132,
+            "t": "    mu, sigma = mu_i.mean(), sigma_i.mean()            # 식 (8)"
+          },
+          {
+            "n": 133,
+            "t": "    xbar = x.mean(axis=0)                              # x̄(t), 예시 집계"
+          },
+          {
+            "n": 134,
+            "t": "    f_peak = peak_frequency(xbar, fs)                  # Algorithm 2"
+          },
+          {
+            "n": 135,
+            "t": "    lat = response_latency(xbar, t_stim, tau, fs)"
+          },
+          {
+            "n": 136,
+            "t": "    return {\"x\": x, \"mu_i\": mu_i, \"sigma_i\": sigma_i, \"mu\": mu,"
+          },
+          {
+            "n": 137,
+            "t": "            \"sigma\": sigma, \"xbar\": xbar, \"f_peak\": f_peak,"
+          },
+          {
+            "n": 138,
+            "t": "            \"latency\": lat,"
+          },
+          {
+            "n": 139,
+            "t": "            \"bs\": behavior_score(mu, sigma, f_peak, lat, w)}"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 behavior_score.py",
+        "title": "합성 세션 세 개의 항별 기여와 BS — 예시 가중치로 낸 계산 예시",
+        "section": "score",
+        "rows": [
+          "BS = w1·μ + w2·σ + w3·f_peak − w4·Latency",
+          "w = (1.0, 1.0, 0.1 s, 0.5 /s) 예시 값 · 채널 평균 집계",
+          "         w1·μ      w2·σ w3·f_peak    w4·Lat        BS",
+          "  A     0.122     0.118     0.200     0.230    +0.210",
+          "  B     0.082     0.072     0.140     0.490    -0.196",
+          "  C     0.182     0.152     0.300     0.150    +0.484",
+          "A: Latency +0.10 s → BS -0.050 (−w4 × 0.10 = -0.050)",
+          "A: τ = 0.90이면 Latency = None → BS = None (무응답)",
+          "합성 신호에 대한 계산 예시 — 측정 결과 · 평가 기준 아님"
+        ]
+      }
+    }
+  ],
+  "ros2-nav2": [
+    {
+      "title": "점유 격자 지도 읽기와 장애물 팽창",
+      "en": "Occupancy-Grid Parsing and Distance-Based Obstacle Inflation",
+      "lead": "LiDAR로 만든 실제 지도 map.pgm의 세 픽셀 값 254 · 205 · 0을 빈 공간 · 미확인 · 장애물로 나누고, 통행할 수 없는 셀까지의 거리 d(x)로 비용 c(x)를 매깁니다. RViz 캡처에서 벽과 원기둥을 감싼 색 띠처럼, 로봇이 장애물과 거리를 두게 하는 비용 격자를 직접 만드는 단계입니다.",
+      "require": [
+        "점유 격자 영상 $I$ — 실제 `map.pgm` (P5, $W × H = 352 × 296$, 값 254 · 205 · 0)",
+        "inscribed 반경 $r_{ins}$, 팽창 반경 $r_{inf}$ [셀], 감쇠율 $γ$, 가중치 $η$"
+      ],
+      "ensure": [
+        "라벨 $m(x) ∈ {free, unknown, occupied}$ — 세 집합이 격자를 빠짐없이 나눔",
+        "거리 $d(x)$와 비용 $c(x) ∈ [1, 1 + η) ∪ {∞}$",
+        "성질: $c(x) = ∞ ⇔ d(x) ≤ r_{ins}$, 그 밖에서 $c$는 $d$에 대해 단조 감소",
+        "시간 복잡도: $O(HW · r_{inf}^2)$ — 원판 오프셋마다 격자 전체를 한 번 이동"
+      ],
+      "eqs": [
+        {
+          "m": "$m(x) = free$ ($I(x) = 254$),  $unknown$ ($I(x) = 205$),  $occupied$ ($I(x) = 0$)",
+          "label": "3값 분류"
+        },
+        {
+          "m": "$d(x) = min_{o ∈ B} |x − o|$,  $B = {x | m(x) ≠ free}$",
+          "label": "통행 불가 집합까지 거리"
+        },
+        {
+          "m": "$c(x) = ∞$ ($d ≤ r_{ins}$),  $1 + η·exp(−γ(d − r_{ins}))$ ($r_{ins} < d ≤ r_{inf}$),  $1$ (그 밖)",
+          "label": "팽창 비용"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** BuildCostmap($I$; $r_{ins}$, $r_{inf}$, $γ$, $η$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**for each** 셀 $x$ **do** $m(x) ← Classify(I(x))$",
+          "i": 1,
+          "c": "식 (1), 다른 값이면 오류"
+        },
+        {
+          "t": "$B ← {x | m(x) ≠ free}$;  $d(x) ← ∞$ $∀x$",
+          "i": 1,
+          "c": "미확인도 $B$에 (예시 선택)"
+        },
+        {
+          "t": "**for each** $δ ∈ ℤ^2$ **with** $|δ| ≤ r_{inf}$ **do**",
+          "i": 1,
+          "c": "원판 오프셋"
+        },
+        {
+          "t": "**for each** $x$ **with** $x + δ ∈ B$ **do**",
+          "i": 2,
+          "c": "배열 이동으로 한 번에"
+        },
+        {
+          "t": "$d(x) ← min(d(x), |δ|)$",
+          "i": 3,
+          "c": "식 (2), $r_{inf}$ 밖은 $∞$"
+        },
+        {
+          "t": "**for each** 셀 $x$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**if** $d(x) ≤ r_{ins}$ **then** $c(x) ← ∞$",
+          "i": 2,
+          "c": "$B$ 자신 · inscribed"
+        },
+        {
+          "t": "**else if** $d(x) ≤ r_{inf}$ **then**",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$c(x) ← 1 + η·exp(−γ(d(x) − r_{ins}))$",
+          "i": 3,
+          "c": "식 (3), 비용 띠"
+        },
+        {
+          "t": "**else** $c(x) ← 1$",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "**return** $(m, c, d)$",
+          "i": 1,
+          "c": ""
+        }
+      ],
+      "note": "예시 값 — 지도 해상도(map.yaml)가 자료에 없어 모든 거리는 미터가 아닌 셀 단위입니다. 지수 감쇠 꼴의 비용 식 (3)과 r_ins = 3, r_inf = 8 셀, γ = 0.5, η = 10, 미확인 셀을 통행 불가 집합 B에 넣는 선택은 이 구현의 예시이며, 프로젝트에서 쓴 Nav2 비용지도 설정은 자료에 없습니다. 픽셀 수 60,643 · 39,478 · 4,071은 실제 map.pgm에서 센 값입니다.",
+      "code": {
+        "file": "nav_grid.py",
+        "href": "/code/ros2-nav2/nav_grid.py",
+        "lang": "Python",
+        "title": "원판 오프셋으로 구한 거리 d(x)와 팽창 비용 c(x)",
+        "rows": [
+          {
+            "n": 117,
+            "t": "def obstacle_distance(grid, r_max):"
+          },
+          {
+            "n": 118,
+            "t": "    \"\"\"식 (2): B(free가 아닌 셀)까지 거리 d(x). r_max 밖은 ∞.\"\"\""
+          },
+          {
+            "n": 119,
+            "t": "    h, w = grid.shape"
+          },
+          {
+            "n": 120,
+            "t": "    k = int(math.floor(r_max))"
+          },
+          {
+            "n": 121,
+            "t": "    blocked = np.pad(grid != FREE, k)          # B; 패딩(지도 밖)은 제외"
+          },
+          {
+            "n": 122,
+            "t": "    d = np.full((h, w), INF)"
+          },
+          {
+            "n": 123,
+            "t": "    for di in range(-k, k + 1):                # 반경 r_max 원판의 오프셋 δ"
+          },
+          {
+            "n": 124,
+            "t": "        for dj in range(-k, k + 1):"
+          },
+          {
+            "n": 125,
+            "t": "            rho = math.hypot(di, dj)"
+          },
+          {
+            "n": 126,
+            "t": "            if rho <= r_max:                   # hit[x] = (x + δ ∈ B)"
+          },
+          {
+            "n": 127,
+            "t": "                hit = blocked[k + di:k + di + h, k + dj:k + dj + w]"
+          },
+          {
+            "n": 128,
+            "t": "                d[hit & (rho < d)] = rho       # d(x) ← min(d(x), |δ|)"
+          },
+          {
+            "n": 129,
+            "t": "    return d"
+          },
+          {
+            "n": 130,
+            "t": ""
+          },
+          {
+            "n": 131,
+            "t": ""
+          },
+          {
+            "n": 132,
+            "t": "def build_costmap(grid, r_ins=R_INS, r_inf=R_INF, gamma=GAMMA, eta=ETA):"
+          },
+          {
+            "n": 133,
+            "t": "    \"\"\"식 (3): 셀 비용 c(x) ≥ 1, 통행 불가 셀은 ∞. 반환 (c, d).\"\"\""
+          },
+          {
+            "n": 134,
+            "t": "    d = obstacle_distance(grid, r_inf)"
+          },
+          {
+            "n": 135,
+            "t": "    cost = np.ones(grid.shape)"
+          },
+          {
+            "n": 136,
+            "t": "    band = (d > r_ins) & (d <= r_inf)          # B를 감싼 비용 띠"
+          },
+          {
+            "n": 137,
+            "t": "    cost[band] += eta * np.exp(-gamma * (d[band] - r_ins))"
+          },
+          {
+            "n": 138,
+            "t": "    # B 자신(d = 0)과 로봇 반경 안(inscribed, d ≤ r_ins)은 통행 불가"
+          },
+          {
+            "n": 139,
+            "t": "    cost[d <= r_ins] = INF"
+          },
+          {
+            "n": 140,
+            "t": "    return cost, d"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 nav_grid.py",
+        "title": "실제 map.pgm의 픽셀 수와, 예시 팽창 값으로 만든 비용 분포",
+        "section": "map",
+        "rows": [
+          "실제 map.pgm · P5 352×296 · 단위 셀 (해상도 미상)",
+          "free     254 : 60,643 셀 (58.2%)",
+          "unknown  205 : 39,478 셀 (37.9%)",
+          "occupied   0 :  4,071 셀 ( 3.9%)",
+          "합계 104,192 = 352 × 296",
+          "팽창 (예시 값) r_ins = 3, r_inf = 8 셀, γ = 0.5, η = 10",
+          "free 셀의 비용 c(x) — 식 (3)",
+          " 10,458 셀  d ≤ r_ins → c = ∞ (inscribed)",
+          " 18,603 셀  r_ins < d ≤ r_inf → 1 < c < 1 + η",
+          " 31,582 셀  d > r_inf → c = 1"
+        ]
+      }
+    },
+    {
+      "title": "전역 경로 계획 — A* (원리 재현)",
+      "en": "Consistent-Heuristic A* Global Planning on an 8-Connected Cost Grid",
+      "lead": "비용 격자 위에서 8-이웃 A*로 시작 셀에서 목표 셀까지 비용 합이 가장 작은 경로를 찾습니다. 이웃한 두 셀의 octile 휴리스틱 차가 그 사이 간선 비용을 넘지 않으므로(consistent) 목표가 처음 닫힐 때의 비용이 곧 최적이고, 실제 지도에서도 Dijkstra와 같은 비용을 더 적은 노드 확장으로 얻었습니다.",
+      "require": [
+        "비용 격자 $c$ (Algorithm 1), 시작 · 목표 셀 $S$, $G$ — $c(S), c(G) < ∞$",
+        "이웃 $N_8(u)$: 8방향, 대각 이동은 옆 두 셀이 모두 $c < ∞$일 때만"
+      ],
+      "ensure": [
+        "최소 비용 경로 $P = (S, …, G)$와 비용 $g(G)$, 도달할 수 없으면 **fail**",
+        "성질: $v ∈ N_8(u)$이면 $h(u) − h(v) ≤ |u − v| ≤ w(u, v)$ — $h$가 consistent하여 $u$가 닫힐 때 $g(u)$는 최적",
+        "검증: $h ≡ 0$ (Dijkstra)과 같은 $g(G)$ — 단위 테스트와 실행 결과",
+        "시간 복잡도: $O(N log N)$, $N$ = 통행 가능 셀 수 (이진 힙)"
+      ],
+      "eqs": [
+        {
+          "m": "$f(u) = g(u) + h(u)$,  $h(u) = max(|Δi|, |Δj|) + (√2 − 1)·min(|Δi|, |Δj|)$,  $(Δi, Δj) = u − G$",
+          "label": "평가 함수 · octile 휴리스틱"
+        },
+        {
+          "m": "$w(u, v) = |u − v| · (c(u) + c(v)) / 2$,  $v ∈ N_8(u)$",
+          "label": "간선 비용"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** AStar($c$, $S$, $G$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$g(S) ← 0$;  $π(S) ← nil$;  OPEN ← {$(h(S), S)$};  CLOSED ← ∅",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**while** OPEN ≠ ∅ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "OPEN에서 $f$가 최소인 $u$를 꺼냄",
+          "i": 2,
+          "c": "식 (4), 이진 힙"
+        },
+        {
+          "t": "**if** $u ∈$ CLOSED **then continue**",
+          "i": 2,
+          "c": "낡은 항목 (lazy deletion)"
+        },
+        {
+          "t": "CLOSED ← CLOSED ∪ {$u$}",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "**if** $u = G$ **then return** Backtrack($π$, $G$), $g(G)$",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "**for each** $v ∈ N_8(u)$ ∖ CLOSED **with** $g(u) + w(u, v) < g(v)$ **do**",
+          "i": 2,
+          "c": "식 (5)"
+        },
+        {
+          "t": "$g(v) ← g(u) + w(u, v)$;  $π(v) ← u$",
+          "i": 3,
+          "c": ""
+        },
+        {
+          "t": "OPEN에 $(g(v) + h(v), v)$ 추가",
+          "i": 3,
+          "c": "동점은 삽입 순서"
+        },
+        {
+          "t": "**return** **fail**",
+          "i": 1,
+          "c": "도달 불가"
+        }
+      ],
+      "note": "원리 재현 · 예시 값 — 실제 map.pgm 위에서 전역 경로 계획의 원리를 다시 구현한 것입니다. 프로젝트에서 Nav2가 쓴 전역 플래너 플러그인과 파라미터는 자료에 없으며, 이 A*는 그 플러그인의 코드가 아닙니다. 8-이웃 · 모서리 자르기 금지 · 간선 비용 식 (5)는 이 구현의 선택이고, 시작 S = (40, 30)과 목표 G = (215, 322) (행, 열)은 예시 셀입니다.",
+      "code": {
+        "file": "nav_grid.py",
+        "href": "/code/ros2-nav2/nav_grid.py",
+        "lang": "Python",
+        "title": "lazy deletion 이진 힙 A* — h_weight = 0이면 Dijkstra",
+        "rows": [
+          {
+            "n": 181,
+            "t": "def astar(cost, start, goal, h_weight=1.0):"
+          },
+          {
+            "n": 182,
+            "t": "    \"\"\"식 (4)·(5): 8-이웃 A*. 반환 (셀 경로, g(G), 확장 수)."
+          },
+          {
+            "n": 183,
+            "t": ""
+          },
+          {
+            "n": 184,
+            "t": "    h_weight = 0이면 Dijkstra와 같다(최적성 검증용)."
+          },
+          {
+            "n": 185,
+            "t": "    \"\"\""
+          },
+          {
+            "n": 186,
+            "t": "    ww = cost.shape[1]"
+          },
+          {
+            "n": 187,
+            "t": "    c = cost.ravel().tolist()                  # 원소 접근은 리스트가 빠름"
+          },
+          {
+            "n": 188,
+            "t": "    s, t = start[0] * ww + start[1], goal[0] * ww + goal[1]"
+          },
+          {
+            "n": 189,
+            "t": "    if c[s] == INF or c[t] == INF:"
+          },
+          {
+            "n": 190,
+            "t": "        raise ValueError(\"시작 또는 목표 셀이 통행 불가\")"
+          },
+          {
+            "n": 191,
+            "t": "    g, parent, closed = {s: 0.0}, {s: None}, set()"
+          },
+          {
+            "n": 192,
+            "t": "    heap, tick = [(h_weight * octile(start, goal), 0, s)], 0"
+          },
+          {
+            "n": 193,
+            "t": "    while heap:"
+          },
+          {
+            "n": 194,
+            "t": "        _, _, u = heapq.heappop(heap)          # f = g + h 가 가장 작은 u"
+          },
+          {
+            "n": 195,
+            "t": "        if u in closed:"
+          },
+          {
+            "n": 196,
+            "t": "            continue                           # 낡은 항목 (lazy deletion)"
+          },
+          {
+            "n": 197,
+            "t": "        closed.add(u)"
+          },
+          {
+            "n": 198,
+            "t": "        if u == t:"
+          },
+          {
+            "n": 199,
+            "t": "            return backtrack(parent, u, ww), g[u], len(closed)"
+          },
+          {
+            "n": 200,
+            "t": "        for v, w_uv in neighbors(c, cost.shape, u):"
+          },
+          {
+            "n": 201,
+            "t": "            if v not in closed and g[u] + w_uv < g.get(v, INF):"
+          },
+          {
+            "n": 202,
+            "t": "                g[v], parent[v], tick = g[u] + w_uv, u, tick + 1"
+          },
+          {
+            "n": 203,
+            "t": "                f = g[v] + h_weight * octile(divmod(v, ww), goal)"
+          },
+          {
+            "n": 204,
+            "t": "                heapq.heappush(heap, (f, tick, v))"
+          },
+          {
+            "n": 205,
+            "t": "    return None, INF, len(closed)              # 도달 불가"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 nav_grid.py",
+        "title": "실제 지도 위 예시 셀 S → G 경로 — Dijkstra와 비용 일치",
+        "section": "astar",
+        "rows": [
+          "S = (40, 30) → G = (215, 322) (행, 열) — 예시 셀",
+          "8-이웃 · octile h · 모서리 자르기 금지",
+          "경로 396 셀 · 길이 448.0 셀 (직선 340.4)",
+          "비용 g(G) = 480.39",
+          "확장 노드: A* 29,304 · Dijkstra 41,633",
+          "Dijkstra 비용 480.39 → 같음 (최적)",
+          "경로 셀 최소 d = 6.32 셀 (> r_ins = 3)",
+          "경로 중 통행 불가 셀: 0"
+        ]
+      }
+    },
+    {
+      "title": "Pure Pursuit 경로 추종",
+      "en": "Pure Pursuit Path Tracking with Circle–Segment Look-Ahead on a Unicycle Model",
+      "lead": "스터디 자료의 Pure Pursuit 곡률 식을 코드로 옮겨, 로봇에서 l_d만큼 떨어진 경로 위 전방 주시점을 향해 곡률 k = 2·sin α / l_d의 원호로 움직이게 합니다. 이 합성 시뮬레이션에서 같은 A* 경로를 l_d만 바꿔 따라가 보면, l_d가 작을수록 경로에 붙고 클수록 곡률은 작아지는 대신 모퉁이를 크게 가로지릅니다.",
+      "require": [
+        "경로 $P = (P_0, …, P_{M−1})$ — A* 셀 경로를 연속 좌표 $(x, y)$ [셀]로, 이웃한 두 점은 서로 다름",
+        "전방 주시 거리 $l_d$, 속도 $v$, 간격 $Δt$, 도달 판정 $ε$, 탐색 창 $n_w$, 최대 주기 $N_{max}$"
+      ],
+      "ensure": [
+        "궤적 $(x_n, y_n, θ_n)$, 도달 여부, 횡방향 오차 $e_n = dist((x_n, y_n), P)$",
+        "성질: $|q − p| = l_d$인 동안 $|k| ≤ 2 / l_d$ — 회전 반경 $R ≥ l_d / 2$",
+        "시간 복잡도: 주기마다 $O(n_w + M)$ — 진행 지수 · 전방 주시점 탐색과 오차 계산"
+      ],
+      "eqs": [
+        {
+          "m": "$α = atan2(y_q − y, x_q − x) − θ$,  $|q − p| = l_d$",
+          "label": "전방 주시점 방향각"
+        },
+        {
+          "m": "$k = 1 / R = 2·sin α / l_d$,  $ω = v·k$",
+          "label": "Pure Pursuit 곡률"
+        },
+        {
+          "m": "$dx/dt = v cos θ$,  $dy/dt = v sin θ$,  $dθ/dt = ω$",
+          "label": "unicycle 운동 모델"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**function** LookAhead($P$, $p$, $s$, $l_d$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**for** $m ← s$ **to** $M − 2$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**if** $|P_{m+1} − p| ≥ l_d$ **then return** $P_m + λ(P_{m+1} − P_m)$",
+          "i": 2,
+          "c": "$|q − p| = l_d$의 큰 근 $λ ∈ [0, 1]$, 근이 없으면 최근접점"
+        },
+        {
+          "t": "**return** $P_{M−1}$",
+          "i": 1,
+          "c": "끝 구간: 목표점"
+        },
+        {
+          "t": "**procedure** PurePursuit($P$, $l_d$, $v$, $Δt$, $ε$, $n_w$, $N_{max}$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$p = (x, y) ← P_0$;  $θ ←$ 선분 $P_0P_1$의 방향;  $s ← 0$",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**for** $n ← 0$ **to** $N_{max} − 1$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**if** $|P_{M−1} − p| < ε$ **then return** 도달",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$s ← argmin_m |P_m − p|$,  $s ≤ m < s + n_w$",
+          "i": 2,
+          "c": "진행 지수, 뒤로 가지 않음"
+        },
+        {
+          "t": "$q ←$ LookAhead($P$, $p$, $s$, $l_d$)",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$α ← atan2(y_q − y, x_q − x) − θ$",
+          "i": 2,
+          "c": "식 (6), $(−π, π]$로"
+        },
+        {
+          "t": "$k ← 2·sin α / |q − p|$;  $ω ← v·k$",
+          "i": 2,
+          "c": "식 (7), 보통 $|q − p| = l_d$"
+        },
+        {
+          "t": "$θ_{mid} ← θ + ωΔt / 2$",
+          "i": 2,
+          "c": "중점 적분"
+        },
+        {
+          "t": "$p ← p + vΔt·(cos θ_{mid}, sin θ_{mid})$;  $θ ← θ + ωΔt$",
+          "i": 2,
+          "c": "식 (8)"
+        },
+        {
+          "t": "$e_n ← dist(p, P)$",
+          "i": 2,
+          "c": "횡방향 오차"
+        },
+        {
+          "t": "**return** 미도달",
+          "i": 1,
+          "c": ""
+        }
+      ],
+      "note": "합성 시뮬레이션 · 예시 값 — 실제 로봇 주행 기록이 아니라, 이 코드 안에서 unicycle 운동 모델(예시 선택)로 A* 경로를 따라간 결과입니다. l_d = 3 · 6 · 12 셀, v = 0.5 셀/step, Δt = 1 step, ε = 1 셀, n_w = 20, N_max = 20,000은 예시 값입니다. Pure Pursuit은 스터디 주제였고, 영상 속 Follow Waypoint 주행에서 Nav2가 쓴 컨트롤러는 자료에 없습니다.",
+      "code": {
+        "file": "nav_grid.py",
+        "href": "/code/ros2-nav2/nav_grid.py",
+        "lang": "Python",
+        "title": "원-선분 교점으로 찾은 전방 주시점과 곡률 k = 2·sin α / l_d",
+        "rows": [
+          {
+            "n": 247,
+            "t": "def lookahead_point(P, p, s, l_d):"
+          },
+          {
+            "n": 248,
+            "t": "    \"\"\"s 뒤 |q − p| = l_d인 경로 위 첫 점 q (교점이 없으면 최근접점).\"\"\""
+          },
+          {
+            "n": 249,
+            "t": "    for a, b in zip(P[s:-1], P[s + 1:]):"
+          },
+          {
+            "n": 250,
+            "t": "        if np.hypot(*(b - p)) >= l_d:          # 선분 ab가 원을 빠져나감"
+          },
+          {
+            "n": 251,
+            "t": "            d, f = b - a, a - p                # |f + λd|² = l_d² 의 큰 근"
+          },
+          {
+            "n": 252,
+            "t": "            dd, fd = d @ d, f @ d"
+          },
+          {
+            "n": 253,
+            "t": "            disc = max(fd * fd - dd * (f @ f - l_d**2), 0.0)  # < 0: 교점 없음"
+          },
+          {
+            "n": 254,
+            "t": "            lam = min(max((-fd + math.sqrt(disc)) / dd, 0.0), 1.0)"
+          },
+          {
+            "n": 255,
+            "t": "            return a + lam * d"
+          },
+          {
+            "n": 256,
+            "t": "    return P[-1]                               # 끝 구간: 목표점 자체"
+          },
+          {
+            "n": 257,
+            "t": ""
+          },
+          {
+            "n": 258,
+            "t": ""
+          },
+          {
+            "n": 259,
+            "t": "def pursuit_step(state, P, s, l_d=L_D, v=V, dt=DT):"
+          },
+          {
+            "n": 260,
+            "t": "    \"\"\"한 주기: 전방 주시점 → α → 곡률 k → unicycle 적분. 반환 (상태, k).\"\"\""
+          },
+          {
+            "n": 261,
+            "t": "    x, y, th = state"
+          },
+          {
+            "n": 262,
+            "t": "    p = np.array([x, y])"
+          },
+          {
+            "n": 263,
+            "t": "    q = lookahead_point(P, p, s, l_d)"
+          },
+          {
+            "n": 264,
+            "t": "    alpha = math.atan2(q[1] - y, q[0] - x) - th            # 식 (6)"
+          },
+          {
+            "n": 265,
+            "t": "    alpha = math.atan2(math.sin(alpha), math.cos(alpha))   # (−π, π]로"
+          },
+          {
+            "n": 266,
+            "t": "    l_q = max(float(np.hypot(*(q - p))), 1e-9)  # |q − p|, 보통 = l_d"
+          },
+          {
+            "n": 267,
+            "t": "    k = 2.0 * math.sin(alpha) / l_q                         # 식 (7)"
+          },
+          {
+            "n": 268,
+            "t": "    omega = v * k                              # unicycle: ω = v·k"
+          },
+          {
+            "n": 269,
+            "t": "    th_mid = th + 0.5 * omega * dt             # 중점 방향으로 적분 (식 8)"
+          },
+          {
+            "n": 270,
+            "t": "    x, y = x + v * dt * math.cos(th_mid), y + v * dt * math.sin(th_mid)"
+          },
+          {
+            "n": 271,
+            "t": "    return (x, y, th + omega * dt), k"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 nav_grid.py",
+        "title": "합성 시뮬레이션 — l_d 3값에 따른 횡방향 오차 · 곡률",
+        "section": "pursuit",
+        "rows": [
+          "합성 시뮬레이션 · unicycle · 위 A* 경로 추종",
+          "v = 0.5 셀/step, ε = 1 셀, l_d 3값 비교 (예시 값)",
+          " l_d  steps  goal  max e  mean e  min d  max|k|  2/l_d",
+          "   3    877  yes    0.50    0.06   5.83   0.347  0.667",
+          "   6    869  yes    1.39    0.21   5.83   0.206  0.333",
+          "  12    844  yes    3.67    0.81   4.47   0.087  0.167",
+          "goal: |p − G| < ε 도달 · e: 횡방향 오차 [셀]",
+          "min d: 궤적이 지난 셀의 B까지 최소 거리 [셀]",
+          "통행 불가 셀(c = ∞) · 지도 밖: l_d 3값 합계 0 step"
+        ]
+      }
+    }
+  ],
+  "worker-posture-ios": [
+    {
+      "title": "세 점 관절 각도 — MoveNet 키포인트에서 목 · 몸통 · 팔 · 다리 각",
+      "en": "Three-Point Joint Angles from 2D Pose Keypoints with an Image-Vertical Neck Reference",
+      "lead": "MoveNet이 잡은 17개 키포인트에서 세 점 a, b, c가 꼭짓점 b에 이루는 각을 내적과 arccos로 구하고, 좌우를 평균해 위팔 · 아래팔 · 몸통 각으로 씁니다. 목은 어깨 중앙에서 화면 아래로 내린 수직점을, 몸통은 어깨–엉덩이–발목 선을 기준으로 잽니다.",
+      "require": [
+        "키포인트 17개 $p ∈ ℝ^2$ — MoveNet 출력, 이미지 좌표(x 오른쪽, y 아래) [px]",
+        "쓰는 점: 좌우($i$ = l, r) 어깨 $s_{i}$ · 팔꿈치 $e_{i}$ · 손목 $w_{i}$ · 엉덩이 $h_{i}$ · 무릎 $k_{i}$ · 발목 $a_{i}$ · 귀 $ear_{i}$, 그리고 코(있는지만 검사)"
+      ],
+      "ensure": [
+        "`JointAngles` $θ = (θ_{UA}, θ_{LA}, θ_N, θ_T, θ_{K,l}, θ_{K,r}, γ_l, γ_r)$ [°] — 위 15점 중 하나라도 없으면 ∅ (`None`)",
+        "명제: $∠ ∈ [0°, 180°]$, $∠(a, b, c) = ∠(c, b, a)$; $θ_N$을 뺀 일곱 각은 키포인트 전체의 회전 · 평행이동 · 확대에 불변이고, $θ_N$은 화면 수직축이 기준이라 평행이동 · 확대에만 불변 (단위 테스트)",
+        "비용: 프레임당 세 점 각 11번 — $O(1)$"
+      ],
+      "eqs": [
+        {
+          "m": "$∠(a, b, c) = (180°/π) · arccos(clip((b − a) · (b − c) / (|b − a| |b − c|), −1, 1))$",
+          "label": "세 점 각 — 꼭짓점 b, 길이 0인 변이 있으면 0"
+        },
+        {
+          "m": "$θ_N = 180° − ∠(s_{mid} + (0, 100), s_{mid}, f_{mid})$,  $s_{mid} = ½(s_l + s_r)$,  $f_{mid} = ½(ear_l + ear_r)$",
+          "label": "목 — 어깨 중앙 아래 수직점 기준"
+        },
+        {
+          "m": "$θ_{UA} = ½∑_{i} ∠(h_{i}, s_{i}, e_{i})$,  $θ_{LA} = 180° − ½∑_{i} ∠(s_{i}, e_{i}, w_{i})$,  $θ_T = 180° − ½∑_{i} ∠(s_{i}, h_{i}, a_{i})$",
+          "label": "위팔 · 아래팔 · 몸통 — 좌우 평균"
+        },
+        {
+          "m": "$θ_{K,i} = 180° − ∠(h_{i}, k_{i}, a_{i})$,  $γ_{i} = ∠(k_{i}, h_{i}, h_{i'}) − 90°$",
+          "label": "무릎 · 골반 — i'는 반대쪽"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**function** Angle($a$, $b$, $c$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "$u ← b − a$;  $v ← b − c$",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**if** $|u| = 0$ **or** $|v| = 0$ **then return** $0$",
+          "i": 1,
+          "c": "길이 0인 변"
+        },
+        {
+          "t": "**return** $(180°/π) · arccos(clip(u · v / (|u| |v|), −1, 1))$",
+          "i": 1,
+          "c": "식 (1)"
+        },
+        {
+          "t": "**function** MeasureJointAngles($p$)",
+          "i": 0,
+          "c": ""
+        },
+        {
+          "t": "**if** 필요한 15점 중 하나라도 $∉ p$ **then return** ∅",
+          "i": 1,
+          "c": "좌우 7점 + 코"
+        },
+        {
+          "t": "$s_{mid} ← ½(s_l + s_r)$;  $f_{mid} ← ½(ear_l + ear_r)$",
+          "i": 1,
+          "c": "어깨 중앙 · 귀 중앙"
+        },
+        {
+          "t": "$θ_N ← 180° −$ Angle($s_{mid} + (0, 100)$, $s_{mid}$, $f_{mid}$)",
+          "i": 1,
+          "c": "식 (2), y 아래 방향 수직점"
+        },
+        {
+          "t": "**for each** $i ∈ \\{l, r\\}$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "$α_{i} ←$ Angle($h_{i}$, $s_{i}$, $e_{i}$)",
+          "i": 2,
+          "c": "엉덩이 · 어깨 · 팔꿈치"
+        },
+        {
+          "t": "$β_{i} ← 180° −$ Angle($s_{i}$, $e_{i}$, $w_{i}$)",
+          "i": 2,
+          "c": "팔꿈치 굽힘"
+        },
+        {
+          "t": "$φ_{i} ←$ Angle($s_{i}$, $h_{i}$, $a_{i}$)",
+          "i": 2,
+          "c": "어깨 · 엉덩이 · 발목"
+        },
+        {
+          "t": "$θ_{K,i} ← 180° −$ Angle($h_{i}$, $k_{i}$, $a_{i}$)",
+          "i": 2,
+          "c": "식 (4), 무릎 굽힘"
+        },
+        {
+          "t": "$γ_{i} ←$ Angle($k_{i}$, $h_{i}$, $h_{i'}$) $− 90°$",
+          "i": 2,
+          "c": "식 (4), 골반 · $i'$ = 반대쪽"
+        },
+        {
+          "t": "$θ_{UA} ← ½∑_{i} α_{i}$;  $θ_{LA} ← ½∑_{i} β_{i}$;  $θ_T ← 180° − ½∑_{i} φ_{i}$",
+          "i": 1,
+          "c": "식 (3), 좌우 평균"
+        },
+        {
+          "t": "**return** $θ = (θ_{UA}, θ_{LA}, θ_N, θ_T, θ_{K,l}, θ_{K,r}, γ_l, γ_r)$",
+          "i": 1,
+          "c": ""
+        }
+      ],
+      "note": "합성 데이터 · 예시 값 — 키포인트는 실제 사람의 영상이 아니라 막대 인형으로 만든 합성 데이터이며, 분절 길이(몸통 220 px 등) · 좌우 간격 (24, 0) px · 네 자세의 각도는 예시 값입니다. 각도 정의는 프로젝트 기록에 남은 앱의 Swift 코드(PoseAngle)를 Python으로 옮긴 것이고, 이 코드는 포트폴리오용으로 새로 쓴 구현입니다. θ_N은 부호가 없어 고개를 젖힌 P4(생성 −25°)도 숙일 때와 같은 크기로 잡히고, θ_T는 엉덩이–발목 선이 기준이라 무릎을 굽힌 P3에서는 생성한 몸통 각 60°보다 큰 67.8°가 나옵니다. 2D 좌표만 쓰므로 깊이와 가림은 반영되지 않습니다.",
+      "code": {
+        "file": "posture_rula.py",
+        "href": "/code/worker-posture-ios/posture_rula.py",
+        "lang": "Python",
+        "title": "세 점 각(식 1)과 관절 각도 측정(식 2–4) — 앱의 각도 정의를 그대로 옮긴 부분",
+        "rows": [
+          {
+            "n": 82,
+            "t": "def angle3(a, b, c):"
+          },
+          {
+            "n": 83,
+            "t": "    \"\"\"∠abc [°] — 식 (1). 꼭짓점 b, 길이 0인 변이 있으면 0을 돌려준다.\"\"\""
+          },
+          {
+            "n": 84,
+            "t": "    ab, cb = b - a, b - c"
+          },
+          {
+            "n": 85,
+            "t": "    n_ab, n_cb = np.linalg.norm(ab), np.linalg.norm(cb)"
+          },
+          {
+            "n": 86,
+            "t": "    if n_ab == 0.0 or n_cb == 0.0:"
+          },
+          {
+            "n": 87,
+            "t": "        return 0.0"
+          },
+          {
+            "n": 88,
+            "t": "    cos = np.clip(np.dot(ab, cb) / (n_ab * n_cb), -1.0, 1.0)"
+          },
+          {
+            "n": 89,
+            "t": "    return float(np.degrees(np.arccos(cos)))"
+          },
+          {
+            "n": 90,
+            "t": ""
+          },
+          {
+            "n": 91,
+            "t": ""
+          },
+          {
+            "n": 92,
+            "t": "def measure_joint_angles(kp):"
+          },
+          {
+            "n": 93,
+            "t": "    \"\"\"키포인트 {이름: (x, y)} → JointAngles, 식 (2)–(4). 빠지면 None.\"\"\""
+          },
+          {
+            "n": 94,
+            "t": "    if not REQUIRED.issubset(kp):"
+          },
+          {
+            "n": 95,
+            "t": "        return None"
+          },
+          {
+            "n": 96,
+            "t": "    ear_l, s_l, e_l, w_l, h_l, k_l, a_l = _side(kp, \"left\")"
+          },
+          {
+            "n": 97,
+            "t": "    ear_r, s_r, e_r, w_r, h_r, k_r, a_r = _side(kp, \"right\")"
+          },
+          {
+            "n": 98,
+            "t": "    s_mid, f_mid = (s_l + s_r) / 2, (ear_l + ear_r) / 2  # 어깨 · 귀 중앙"
+          },
+          {
+            "n": 99,
+            "t": "    return JointAngles("
+          },
+          {
+            "n": 100,
+            "t": "        upper_arm=(angle3(h_l, s_l, e_l) + angle3(h_r, s_r, e_r)) / 2,"
+          },
+          {
+            "n": 101,
+            "t": "        lower_arm=180 - (angle3(s_l, e_l, w_l) + angle3(s_r, e_r, w_r)) / 2,"
+          },
+          {
+            "n": 102,
+            "t": "        neck=180 - angle3(s_mid + (0.0, V_DOWN), s_mid, f_mid),"
+          },
+          {
+            "n": 103,
+            "t": "        trunk=180 - (angle3(s_l, h_l, a_l) + angle3(s_r, h_r, a_r)) / 2,"
+          },
+          {
+            "n": 104,
+            "t": "        leg_left=180 - angle3(h_l, k_l, a_l),"
+          },
+          {
+            "n": 105,
+            "t": "        leg_right=180 - angle3(h_r, k_r, a_r),"
+          },
+          {
+            "n": 106,
+            "t": "        groin_left=angle3(k_l, h_l, h_r) - 90,"
+          },
+          {
+            "n": 107,
+            "t": "        groin_right=angle3(k_r, h_r, h_l) - 90)"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 posture_rula.py",
+        "title": "합성 막대 인형 4자세 — 정수 px 키포인트에서 잰 관절 각도",
+        "section": "angles",
+        "rows": [
+          "합성 키포인트 P3 왼쪽 (정수 px, y 아래) · 오른쪽 = 왼쪽 + (24, 0)",
+          "귀 (540, 261)  어깨 (491, 310)  팔꿈치 (574, 410)  손목 (674, 467)",
+          "엉덩이 (300, 420)  무릎 (352, 613)  발목 (352, 803)",
+          "P3 생성 값 몸통 60° · 무릎 15° → θ_T는 엉덩이–발목 선 기준",
+          "측정 각도 [°] — θ_K · γ는 좌우 평균",
+          "      θ_N    θ_T   θ_UA   θ_LA    θ_K      γ",
+          "P1    4.9    3.9   15.1   79.9    0.0    0.0  선 자세",
+          "P2   15.0   15.0   40.0   70.0    0.0    0.0  가볍게 숙임",
+          "P3   45.0   67.8   99.8   20.6   15.1    0.0  깊이 숙여 뻗기",
+          "P4   25.5    3.1  120.3   29.6    0.0    0.0  머리 위 작업",
+          "누락 검사: right_ear를 지우면 → None"
+        ]
+      }
+    },
+    {
+      "title": "RULA 점수화 — 버퍼 평균 → 부위 점수 → Table A · B · C",
+      "en": "Buffered RULA Scoring by Banded Part Scores and Table A–B–C Lookup with a Capture Threshold",
+      "lead": "프레임마다 잰 관절 각도를 버퍼에 모아 평균한 뒤 부위별 구간 점수로 바꾸고, RULA Table A(팔) · Table B(목 · 몸통 · 다리) · Table C를 차례로 조회해 최종 점수 C를 냅니다. 등급 문구를 붙이고, C가 5점 이상이면 화면 캡처를 남깁니다.",
+      "require": [
+        "프레임별 관절 각도 $θ^{(n)}$ (Algorithm 1), 버퍼 크기 $M$ = 30 (예시 값 — 앱의 `isReady` 조건은 자료에 없음)",
+        "구간 경계 [°]: 위팔 (30, 55, 90) · 목 (10, 20) · 몸통 (10, 20, 60), 아래팔 1점 구간 [60, 100], 다리 — 무릎 · 골반 좌우 평균 30",
+        "고정값 손목 $s_W$ = 1 · 손목 비틀림 $s_{WT}$ = 1, 작업물 무게 선택값 $w$ (정수, 데모 0); TwistAndBending 보정은 코드가 없어 0",
+        "$T_A$ (18 × 4) · $T_B$ (6 × 12) · $T_C$ (8 × 7) — 앱 코드의 표 그대로"
+      ],
+      "ensure": [
+        "버퍼가 $M$개 찰 때마다 (등급, $s_{UA}, s_{LA}, s_N, s_T, s_L$, $A$, $B$, $C$) 하나를 내고 버퍼를 비움",
+        "등급: $C$ = 1–2 수용 가능한 작업 · 3–4 추적 관찰 필요한 작업 · 5–6 빠른 작업 개선 · 그 외 즉각 개선; $C ≥ 5$이면 캡처 기록",
+        "명제: $w$ = 0이고 TwistAndBending 보정이 없으면 부위 점수 192조합 모두 $2 ≤ C ≤ 6$ — 7점 이상('즉각 개선')은 $ω(w) ≥ 1$, 곧 $w ∉ \\{0, 1, 2\\}$일 때만 (전수 검사 · 단위 테스트)",
+        "비용: 평가 한 번에 평균 $O(M)$ + 표 조회 $O(1)$"
+      ],
+      "eqs": [
+        {
+          "m": "$⟨θ⟩ = (1/M) ∑_{n=1}^{M} θ^{(n)}$",
+          "label": "버퍼 평균 — 항목별 산술 평균(가정)"
+        },
+        {
+          "m": "$β(x; τ_1, …, τ_m) = 1 + ∑_{j} [x ≥ τ_j]$,  $s_{UA} = β(⟨θ_{UA}⟩; 30, 55, 90)$,  $s_N = β(⟨θ_N⟩; 10, 20)$,  $s_T = β(⟨θ_T⟩; 10, 20, 60)$",
+          "label": "구간 점수 — [·]는 참이면 1"
+        },
+        {
+          "m": "$s_{LA} = 1 + [⟨θ_{LA}⟩ ∉ [60°, 100°]]$,  $s_L = 1 + [⟨θ_K⟩ ≥ 30° ∧ ⟨γ⟩ ≥ 30°]$",
+          "label": "아래팔 · 다리 — 무릎 · 골반 각은 좌우 평균"
+        },
+        {
+          "m": "$A = T_A[3(s_{UA} − 1) + s_{LA} − 1][s_W − 1] + s_{WT} + ω$,  $B = T_B[s_N − 1][2(s_T − 1) + s_L − 1]$",
+          "label": "Table A · B — 인덱스는 표 범위로 clamp"
+        },
+        {
+          "m": "$C = T_C[A − 1][B − 1] + ω$,  $ω(w) = 0$ $(0 ≤ w ≤ 2)$,  $1$ $(3 ≤ w ≤ 10)$,  $3$ (그 외)",
+          "label": "Table C · 무게 가중치"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** PushRULA($θ^{(n)}$)",
+          "i": 0,
+          "c": "프레임마다 (`evaluateAndSummarize`)"
+        },
+        {
+          "t": "$Θ$에 $θ^{(n)}$ 추가",
+          "i": 1,
+          "c": "각도 버퍼"
+        },
+        {
+          "t": "**if** $|Θ| < M$ **then return** ∅",
+          "i": 1,
+          "c": "$M$ = 30, 예시 값"
+        },
+        {
+          "t": "$⟨θ⟩ ←$ Mean($Θ$);  $Θ ← ∅$",
+          "i": 1,
+          "c": "식 (5), 평균 뒤 비움"
+        },
+        {
+          "t": "$s_{UA} ← β(⟨θ_{UA}⟩; 30, 55, 90)$;  $s_N ← β(⟨θ_N⟩; 10, 20)$",
+          "i": 1,
+          "c": "식 (6)"
+        },
+        {
+          "t": "$s_T ← β(⟨θ_T⟩; 10, 20, 60)$",
+          "i": 1,
+          "c": "식 (6)"
+        },
+        {
+          "t": "$s_{LA} ← 1 + [⟨θ_{LA}⟩ ∉ [60°, 100°]]$",
+          "i": 1,
+          "c": "식 (7)"
+        },
+        {
+          "t": "$s_L ← 1 + [⟨θ_K⟩ ≥ 30° ∧ ⟨γ⟩ ≥ 30°]$",
+          "i": 1,
+          "c": "식 (7), 무릎 · 골반 좌우 평균"
+        },
+        {
+          "t": "$A ← T_A[3(s_{UA} − 1) + s_{LA} − 1][s_W − 1] + s_{WT} + ω(w)$",
+          "i": 1,
+          "c": "식 (8), $ω$는 식 (9)"
+        },
+        {
+          "t": "$B ← T_B[s_N − 1][2(s_T − 1) + s_L − 1]$",
+          "i": 1,
+          "c": "식 (8)"
+        },
+        {
+          "t": "$C ← T_C[A − 1][B − 1] + ω(w)$",
+          "i": 1,
+          "c": "식 (9), 무게를 한 번 더 (앱 코드)"
+        },
+        {
+          "t": "**if** $C ≥ 5$ **then**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "캡처 기록 (RULA, $C$)",
+          "i": 2,
+          "c": "앱: 화면 캡처 저장"
+        },
+        {
+          "t": "**return** (Grade($C$), $C$)",
+          "i": 1,
+          "c": "1–2 · 3–4 · 5–6 · 7+"
+        }
+      ],
+      "note": "합성 데이터 · 예시 값 — 키포인트 잡음 σ = 1 px · 시드 0 · 버퍼 크기 M = 30 · 무게 w = 0은 예시 값입니다(버퍼가 몇 샘플에서 평가하는지와 averagedAngles의 평균 방식은 자료에 없어 30샘플 · 산술 평균으로 두었습니다). 구간 경계 · Table A · B · C · 등급 문구 · 5점 캡처 기준은 앱의 Swift 코드(RULAEvaluator) 값을 그대로 옮겼고, 머리 비틀림 · 굽힘과 몸통 굽힘 보정(TwistAndBending)은 검출 코드가 자료에 없어 뺐습니다. 프로젝트 기록에 적힌 대로 이 임계값 · 표는 앱에 맞춘 구현이라 표준 RULA 원문 대조와 전문가 검토가 필요하며, 점수는 공식 평가를 대신하지 않는 참고 값입니다.",
+      "code": {
+        "file": "posture_rula.py",
+        "href": "/code/worker-posture-ios/posture_rula.py",
+        "lang": "Python",
+        "title": "평균 각도 → 부위 점수(식 6 · 7) → Table A · B · C(식 8 · 9) — 무게 ω는 A와 C에 각각",
+        "rows": [
+          {
+            "n": 237,
+            "t": "def rula_parts(ang):"
+          },
+          {
+            "n": 238,
+            "t": "    \"\"\"평균 각도 ⟨θ⟩ → RULA 부위 점수, 식 (6) · (7).\"\"\""
+          },
+          {
+            "n": 239,
+            "t": "    legs_avg = (ang.leg_left + ang.leg_right) / 2"
+          },
+          {
+            "n": 240,
+            "t": "    groin_avg = (ang.groin_left + ang.groin_right) / 2"
+          },
+          {
+            "n": 241,
+            "t": "    # TwistAndBending(목 · 몸통 비틀림 · 굽힘) 보정은 코드가 없어 제외 (0)"
+          },
+          {
+            "n": 242,
+            "t": "    return RulaParts("
+          },
+          {
+            "n": 243,
+            "t": "        upper=band(ang.upper_arm, RULA_UPPER),        # <30 · <55 · <90"
+          },
+          {
+            "n": 244,
+            "t": "        lower=1 if 60 <= ang.lower_arm <= 100 else 2,  # 60–100°만 1점"
+          },
+          {
+            "n": 245,
+            "t": "        neck=band(ang.neck, RULA_NECK),               # <10 · <20"
+          },
+          {
+            "n": 246,
+            "t": "        trunk=band(ang.trunk, RULA_TRUNK),            # <10 · <20 · <60"
+          },
+          {
+            "n": 247,
+            "t": "        legs=1 if legs_avg < 30 or groin_avg < 30 else 2)"
+          },
+          {
+            "n": 248,
+            "t": ""
+          },
+          {
+            "n": 249,
+            "t": ""
+          },
+          {
+            "n": 250,
+            "t": "def rula_from_parts(p, weight=0):"
+          },
+          {
+            "n": 251,
+            "t": "    \"\"\"부위 점수 → (A, B, C), 식 (8) · (9). 무게 ω는 A와 C에 각각 더한다.\"\"\""
+          },
+          {
+            "n": 252,
+            "t": "    w = rula_weight_score(weight)"
+          },
+          {
+            "n": 253,
+            "t": "    score_a = rula_table_a(p.upper, p.lower,"
+          },
+          {
+            "n": 254,
+            "t": "                           RULA_WRIST, RULA_WRIST_TWIST) + w"
+          },
+          {
+            "n": 255,
+            "t": "    score_b = rula_table_b(p.neck, p.trunk, p.legs)"
+          },
+          {
+            "n": 256,
+            "t": "    return score_a, score_b, rula_table_c(score_a, score_b) + w"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 posture_rula.py",
+        "title": "합성 4자세 × 30프레임 — 부위 점수 · A · B · C · 등급 · 캡처와 192조합 전수 범위",
+        "section": "rula",
+        "rows": [
+          "합성 데이터: 자세마다 30프레임 (잡음 σ 1 px, seed 0) → 평균",
+          "w = 0 · 손목 1 · 비틀림 +1 · TwistAndBending 보정 제외",
+          "   UA LA  N  T  L    A  B    C  등급",
+          "P1  1  1  1  1  1    2  1    2  수용 가능한 작업",
+          "P2  2  1  2  2  1    4  2    3  추적 관찰 필요한 작업",
+          "P3  4  2  3  4  1    5  5    6  빠른 작업 개선 · 캡처",
+          "P4  4  2  3  1  1    5  3    5  빠른 작업 개선 · 캡처",
+          "캡처 기록 (C ≥ 5): RULA 6점, RULA 5점",
+          "부위 점수 192조합 전수 (w = 0): C ∈ [2, 6]"
+        ]
+      }
+    },
+    {
+      "title": "REBA 1분 버퍼 — 정적 자세 · 반복 동작 가산",
+      "en": "Static-Posture and Repetitive-Motion Adjustments over a One-Minute REBA Window",
+      "lead": "REBA는 2초 간격으로 모은 1분(30샘플) 버퍼의 평균 각도로 기본 점수를 내고, 평균하기 전의 시계열로 두 가지를 더 봅니다. 목 · 몸통 · 위팔의 1분 변화 폭이 모두 5° 미만이면 정적 자세, 한 관절이라도 인접 샘플 사이 5° 이상 바뀐 횟수가 4번 이상이면 반복 동작으로 보아 각각 +1을 더하고, 8점 이상이면 캡처합니다.",
+      "require": [
+        "1분 버퍼 $Θ = (θ^{(1)}, …, θ^{(M)})$ — 2초 간격, $M$ = 30 (예시 값 — 앱의 `isReady` 조건은 자료에 없음; 정적 판정의 최소 30샘플에 맞춤)",
+        "기준 $δ$ = 5°, $m$ = 4, 정적 판정 최소 길이 30 — 앱 코드의 값",
+        "REBA 부위 구간(목 10 · 40, 몸통 10 · 30 · 60, 위팔 30 · 45 · 90, 아래팔 60–100, 다리는 무릎 굽힘 규칙)과 $T_A$ (5 × 3 × 4) · $T_B$ (6 × 2 × 3) · $T_C$ (12 × 12) — 앱 코드 그대로; 무게 · 손잡이 가중치 0"
+      ],
+      "ensure": [
+        "$R = REBA(⟨θ⟩) + [static] + [rep]$ — $R ≥ 8$이면 캡처 기록",
+        "등급 문구는 앱 코드처럼 가산 전 점수 $REBA(⟨θ⟩)$로 정함: 1 무시해도 좋음 · 2–3 낮음 · 4–7 보통 · 8–10 높음 · 11–15 매우 높음",
+        "정적은 목 · 몸통 · 위팔, 반복은 위팔 · 아래팔 · 목 · 몸통만 봄 — 다리는 둘 다 제외, 횟수는 관절마다 따로 셈",
+        "비용: $O(M)$ — 관절별 max · min 한 번, 인접 차분 한 번"
+      ],
+      "eqs": [
+        {
+          "m": "$static ⇔ |Θ| ≥ 30 ∧ ∀ j ∈ \\{N, T, UA\\}: max_{n} θ_j^{(n)} − min_{n} θ_j^{(n)} < δ$",
+          "label": "정적 자세 — 1분 변화 폭"
+        },
+        {
+          "m": "$c_j = ∑_{n=2}^{M} [|θ_j^{(n)} − θ_j^{(n−1)}| ≥ δ]$,  $rep ⇔ ∃ j ∈ \\{UA, LA, N, T\\}: c_j ≥ m$",
+          "label": "반복 동작 — 관절별 큰 변화 횟수"
+        },
+        {
+          "m": "$R = REBA(⟨θ⟩) + [static] + [rep]$,  캡처 ⇔ $R ≥ 8$",
+          "label": "가산 점수 — [·]는 참이면 1"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** PushREBA($θ^{(n)}$)",
+          "i": 0,
+          "c": "2초마다 한 샘플"
+        },
+        {
+          "t": "$Θ$에 $θ^{(n)}$ 추가;  **if** $|Θ| < M$ **then return** ∅",
+          "i": 1,
+          "c": "$M$ = 30 = 1분"
+        },
+        {
+          "t": "$⟨θ⟩ ←$ Mean($Θ$)",
+          "i": 1,
+          "c": "식 (5)"
+        },
+        {
+          "t": "$static ← |Θ| ≥ 30$",
+          "i": 1,
+          "c": "식 (10)"
+        },
+        {
+          "t": "**for each** $j ∈ \\{N, T, UA\\}$ **do**",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**if** $max_{n} θ_j^{(n)} − min_{n} θ_j^{(n)} ≥ δ$ **then** $static ←$ **false**",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$rep ←$ **false**",
+          "i": 1,
+          "c": "식 (11)"
+        },
+        {
+          "t": "**for each** $j ∈ \\{UA, LA, N, T\\}$ **do**",
+          "i": 1,
+          "c": "다리 제외"
+        },
+        {
+          "t": "$c_j ←$ $|θ_j^{(n)} − θ_j^{(n−1)}| ≥ δ$인 $n$의 개수",
+          "i": 2,
+          "c": "관절마다 따로"
+        },
+        {
+          "t": "**if** $c_j ≥ m$ **then** $rep ←$ **true**",
+          "i": 2,
+          "c": ""
+        },
+        {
+          "t": "$Θ ← ∅$",
+          "i": 1,
+          "c": "판정은 평균 전 버퍼로, 그 뒤 비움"
+        },
+        {
+          "t": "$R_0 ←$ REBA($⟨θ⟩$, $w$)",
+          "i": 1,
+          "c": "부위 점수 → $T_A$ · $T_B$ · $T_C$"
+        },
+        {
+          "t": "$R ← R_0 + [static] + [rep]$",
+          "i": 1,
+          "c": "식 (12)"
+        },
+        {
+          "t": "**if** $R ≥ 8$ **then** 캡처 기록 (REBA, $R$)",
+          "i": 1,
+          "c": ""
+        },
+        {
+          "t": "**return** (Grade($R_0$), $R$)",
+          "i": 1,
+          "c": "문구는 가산 전 점수 (앱 코드)"
+        }
+      ],
+      "note": "합성 데이터 · 예시 값 — 자세 P5(몸통 45° · 목 30° · 위팔 20° · 팔꿈치 80° · 무릎 50°), 위팔 반복(20° ± 8°, 주기 12 s), 몸통 변화(40° → 50°), 잡음 σ · 시드, 평가 버퍼 크기 M = 30은 모두 예시 값입니다(앱의 isReady 조건은 자료에 없음). δ = 5° · m = 4 · 정적 판정 최소 30샘플(앱 주석: 2초 간격 × 30 = 1분) · 8점 캡처 기준 · REBA 구간과 Table A · B · C · 등급 문구는 앱의 Swift 코드(REBAEvaluator) 값을 그대로 옮겼고, 앱의 1분 평가처럼 TwistAndBending 보정 없이 계산합니다. 잡음 민감도의 px 값은 이 막대 인형 크기(몸통 220 px · 목 70 px) 기준이라 실제 MoveNet 키포인트의 흔들림과 바로 견줄 수 없습니다. 다만 같은 정지 자세도 σ = 2 px에서는 다섯 시드 모두 목 각의 1분 범위만 δ를 넘어 정적으로 잡히지 않고, σ = 3 px에서는 잡음만으로 반복 판정이 납니다 — 분절이 짧은 목 각(어깨 중앙–귀 중앙 70 px)이 키포인트 잡음에 가장 민감합니다.",
+      "code": {
+        "file": "posture_rula.py",
+        "href": "/code/worker-posture-ios/posture_rula.py",
+        "lang": "Python",
+        "title": "정적 · 반복 판정(식 10 · 11)과 가산 점수 R(식 12) — 평균 전 1분 버퍼로 판정",
+        "rows": [
+          {
+            "n": 460,
+            "t": "STATIC_JOINTS = (\"neck\", \"trunk\", \"upper_arm\")"
+          },
+          {
+            "n": 461,
+            "t": "REPEAT_JOINTS = (\"upper_arm\", \"lower_arm\", \"neck\", \"trunk\")   # 다리 제외"
+          },
+          {
+            "n": 462,
+            "t": ""
+          },
+          {
+            "n": 463,
+            "t": ""
+          },
+          {
+            "n": 464,
+            "t": "def is_static_posture(samples, delta=STATIC_DELTA, n_min=STATIC_MIN):"
+          },
+          {
+            "n": 465,
+            "t": "    \"\"\"식 (10): 1분 버퍼에서 목 · 몸통 · 위팔의 범위가 모두 δ 미만.\"\"\""
+          },
+          {
+            "n": 466,
+            "t": "    if len(samples) < n_min:                  # 1분(30샘플)이 안 되면 아님"
+          },
+          {
+            "n": 467,
+            "t": "        return False"
+          },
+          {
+            "n": 468,
+            "t": "    return bool(np.all(angle_spread(samples, *STATIC_JOINTS) < delta))"
+          },
+          {
+            "n": 469,
+            "t": ""
+          },
+          {
+            "n": 470,
+            "t": ""
+          },
+          {
+            "n": 471,
+            "t": "def is_repetitive(samples, delta=STATIC_DELTA, min_repeats=REPEAT_MIN):"
+          },
+          {
+            "n": 472,
+            "t": "    \"\"\"식 (11): 한 관절이라도 |Δθ| ≥ δ인 인접 변화가 m번 이상.\"\"\""
+          },
+          {
+            "n": 473,
+            "t": "    if len(samples) < 2:"
+          },
+          {
+            "n": 474,
+            "t": "        return False"
+          },
+          {
+            "n": 475,
+            "t": "    counts = jump_counts(samples, *REPEAT_JOINTS, delta=delta)"
+          },
+          {
+            "n": 476,
+            "t": "    return bool(np.any(counts >= min_repeats))"
+          },
+          {
+            "n": 477,
+            "t": ""
+          },
+          {
+            "n": 478,
+            "t": ""
+          },
+          {
+            "n": 479,
+            "t": "def reba_adjusted(samples, averaged, weight=0):"
+          },
+          {
+            "n": 480,
+            "t": "    \"\"\"식 (12): R = REBA(⟨θ⟩) + [정적] + [반복] — 평균 전 버퍼로 판정.\"\"\""
+          },
+          {
+            "n": 481,
+            "t": "    static = is_static_posture(samples)"
+          },
+          {
+            "n": 482,
+            "t": "    repetitive = is_repetitive(samples)"
+          },
+          {
+            "n": 483,
+            "t": "    base = reba_score(averaged, weight).score"
+          },
+          {
+            "n": 484,
+            "t": "    return base + int(static) + int(repetitive), base, static, repetitive"
+          }
+        ]
+      },
+      "run": {
+        "cmd": "python3 posture_rula.py",
+        "title": "합성 1분 시계열 3개(자세 유지 · 위팔 반복 · 몸통 천천히)와 잡음 민감도",
+        "section": "reba",
+        "rows": [
+          "합성 데이터: 자세 P5 (무릎 굽혀 숙인 작업) · 2초 × 30 = 1분",
+          "S1 평균 부위: 목 2 · 몸통 4 · 다리 3 · 위팔 1 · 아래팔 1 · 손목 1",
+          "Table A 7 · Table B 1 → Table C 7 (무게 · 손잡이 0)",
+          "     θ_N/ θ_T/θ_UA  c_max    정적    반복  R",
+          "S1   3.7/ 1.4/ 1.4      0    +1     0  7 → 8  캡처  자세 유지",
+          "S2   3.9/ 1.1/15.3     19     0    +1  7 → 8  캡처  위팔 반복",
+          "S3   3.1/10.5/ 1.4      0     0     0  7 → 7  -  몸통 천천히",
+          "θ_N/θ_T/θ_UA = 1분 max − min [°] · c_max = 최다 |Δθ| ≥ 5° 횟수",
+          "캡처 기록 (R ≥ 8): REBA 8점, REBA 8점",
+          "잡음 민감도: 자세 유지 1분 × 시드 0–4 → 정적 / 반복 횟수",
+          "σ 1 px 5 / 0 · σ 2 px 0 / 0 · σ 3 px 0 / 5"
+        ]
+      }
+    }
+  ]
+}

@@ -1,6 +1,9 @@
 import gsap from 'gsap';
+import { overlayHistory } from './overlay.js';
 
 export function createLightbox() {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const hist = overlayHistory('lb'); // 휴대폰의 뒤로 가기는 페이지를 떠나지 않고 이 창만 닫는다
   const box = document.getElementById('lightbox');
   const media = box.querySelector('.lb-media');
   const cap = box.querySelector('figcaption');
@@ -57,13 +60,15 @@ export function createLightbox() {
       cap.append(hint);
     }
     btnPrev.hidden = btnNext.hidden = list.length < 2;
-    gsap.fromTo(media, { autoAlpha: 0, scale: 0.97 }, { autoAlpha: 1, scale: 1, duration: 0.45, ease: 'power3.out' });
+    if (reduce.matches) gsap.set(media, { autoAlpha: 1, scale: 1 });
+    else gsap.fromTo(media, { autoAlpha: 0, scale: 0.97 }, { autoAlpha: 1, scale: 1, duration: 0.45, ease: 'power3.out' });
   }
 
   function show(scene, index, el) {
     list = scene.media;
     i = index;
     opener = el;
+    if (!open) hist.opened();
     open = true;
     box.hidden = false;
     document.body.classList.add('lightbox-open');
@@ -73,9 +78,11 @@ export function createLightbox() {
     render();
     btnClose.focus();
   }
-  function close() {
+  // how: 'ui'(단추 · Esc · 바깥 — 연 때 쌓은 기록도 되돌린다) · 'history'(뒤로 가기로 닫힘 · 주소가 바뀌며 닫힘)
+  function close(how = 'ui') {
     if (!open) return;
     open = false;
+    hist.closed(how);
     document.body.classList.remove('lightbox-open');
     box.classList.remove('is-zoom');
     gsap.to(box, {
@@ -92,7 +99,7 @@ export function createLightbox() {
     i = (i + d + list.length) % list.length;
     render();
   };
-  btnClose.addEventListener('click', close);
+  btnClose.addEventListener('click', () => close());
   btnPrev.addEventListener('click', () => step(-1));
   btnNext.addEventListener('click', () => step(1));
   box.addEventListener('click', (e) => {
@@ -137,6 +144,8 @@ export function createLightbox() {
   return {
     show,
     close,
+    // popstate마다 site.js가 먼저 묻는다 — 열려 있으면 닫고(뒤로 가기) true
+    pop: () => hist.pop(open, () => close('history')),
     get open() {
       return open;
     },

@@ -1,4 +1,5 @@
 import gsap from 'gsap';
+import { overlayHistory } from './overlay.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -40,35 +41,40 @@ export function createHud(scenes, { onGo, onToggleAuto, onToggleSound, reducedMo
   indexList.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    closeIndex();
-    onGo(+b.dataset.i);
+    // 목차를 연 기록이 되돌아온 뒤에 장면으로(장면 주소 #… 를 목차의 기록에 쓰지 않게)
+    closeIndex().then(() => onGo(+b.dataset.i));
   });
 
   let indexOpen = false;
   let lastFocus = null;
+  const hist = overlayHistory('ix'); // 휴대폰의 뒤로 가기는 포트폴리오를 떠나지 않고 목차만 닫는다
   function openIndex() {
+    if (!indexOpen) hist.opened();
     indexOpen = true;
     lastFocus = document.activeElement;
     indexEl.hidden = false;
     btnIndex.setAttribute('aria-expanded', 'true');
     document.body.classList.add('index-open');
-    gsap.fromTo(indexEl, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35 });
-    gsap.fromTo(indexList.children, { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: 0.04, duration: 0.6, ease: 'power3.out' });
+    gsap.fromTo(indexEl, { autoAlpha: 0 }, { autoAlpha: 1, duration: reducedMotion ? 0.01 : 0.35 });
+    if (!reducedMotion) gsap.fromTo(indexList.children, { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: 0.04, duration: 0.6, ease: 'power3.out' });
     indexList.querySelector('button')?.focus();
   }
-  function closeIndex() {
-    if (!indexOpen) return;
+  // how: 'ui'(단추 · Esc · 바깥 · 아카이브 링크 — 연 기록을 되돌린다) · 'history'(뒤로 가기로 닫힘)
+  function closeIndex(how = 'ui') {
+    if (!indexOpen) return Promise.resolve();
     indexOpen = false;
     btnIndex.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('index-open');
     gsap.to(indexEl, { autoAlpha: 0, duration: 0.3, onComplete: () => (indexEl.hidden = true) });
     lastFocus?.focus?.();
+    return hist.closed(how);
   }
   btnIndex.addEventListener('click', () => (indexOpen ? closeIndex() : openIndex()));
   indexEl.querySelector('.index-close').addEventListener('click', () => closeIndex());
   indexEl.addEventListener('click', (e) => {
-    // 아카이브 링크는 페이지로 넘어가므로 목록을 닫는다(이동은 site.js가 맡는다)
-    if (e.target === indexEl || e.target.closest('a[data-link]')) closeIndex();
+    // 아카이브 링크는 페이지로 넘어가므로 목록을 닫는다(이동은 site.js가 맡는다 — 목차가 연 기록을 되돌린 뒤에 가므로
+    // 그 페이지에서 뒤로 가기 한 번이면 필름이다. 목차의 기록이 남아 있으면 필름에서 아무 일 없는 뒤로 가기가 한 번 더 생긴다)
+    if (e.target.closest('a[data-link]') || e.target === indexEl) closeIndex();
   });
   btnPlay.addEventListener('click', onToggleAuto);
   btnSound.addEventListener('click', onToggleSound);
@@ -158,15 +164,19 @@ export function createHud(scenes, { onGo, onToggleAuto, onToggleSound, reducedMo
     setTime,
     openIndex,
     closeIndex,
+    // popstate마다 site.js가 먼저 묻는다 — 목차가 열려 있으면 닫고(뒤로 가기) true
+    pop: () => hist.pop(indexOpen, () => closeIndex('history')),
     get indexOpen() {
       return indexOpen;
     },
   };
 }
 
-// 커서 링과 3D 오브젝트 툴팁
+// 커서 링과 3D 오브젝트 툴팁 — 필름에서만(페이지 · 라이트박스 · 슬라이드는 기기의 커서, main.css).
+// 가운데 점은 포인터 자리 그대로, 링만 살짝 늦게 따라온다(링크를 고르거나 글을 고를 때 손보다 늦지 않게)
 export function createCursor() {
   const cursor = document.getElementById('cursor');
+  const ring = cursor.querySelector('i');
   const tip = document.getElementById('tooltip');
   const fine = matchMedia('(pointer: fine)').matches;
   if (!fine) cursor.style.display = 'none';
@@ -202,7 +212,11 @@ export function createCursor() {
       if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1 && pos.x === tipX && pos.y === tipY) return;
       cur.x += dx * 0.22;
       cur.y += dy * 0.22;
-      if (fine) cursor.style.transform = `translate3d(${cur.x.toFixed(1)}px, ${cur.y.toFixed(1)}px, 0)`;
+      if (fine) {
+        cursor.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
+        // 링은 점에서 떨어진 만큼만(translate — 링의 transform · rotate는 CSS의 크기 · 돌기 그대로)
+        ring.style.translate = `${(cur.x - pos.x).toFixed(1)}px ${(cur.y - pos.y).toFixed(1)}px`;
+      }
       if (pos.x !== tipX || pos.y !== tipY) {
         tipX = pos.x;
         tipY = pos.y;

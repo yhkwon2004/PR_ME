@@ -6,6 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { COLORS } from './materials.js';
+import { onResize } from './schedule.js';
 
 // 필름 패스: 색수차 · 전환 줌블러 · 비네팅 · 그레인 · 노출(페이드) · 읽기 모드(글을 읽는 장면에서 3D를 흐리게 · 밝게 — 글이 앞에 선다)
 const FilmShader = {
@@ -149,7 +150,13 @@ export function createStage(canvas, { reducedMotion = false } = {}) {
     film.uniforms.uRes.value.set(w, h);
   }
   resize();
-  window.addEventListener('resize', resize);
+  // 창을 끌어 크기를 바꾸는 동안에는 버퍼(다중 샘플 · 블룸 단계)를 매번 새로 만들지 않는다 — 멈추고 150ms 뒤에 한 번.
+  // 그동안 캔버스는 CSS로 화면에 맞춰 늘어난다(100% × 100%)
+  let resizeT = 0;
+  onResize(() => {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(resize, 150);
+  });
 
   // 성능 단계(perf.js)에 맞춘 화질: 화소 밀도 · 안티에일리어싱 · 블룸 · 먼지
   const dustCount = dust.points.geometry.getAttribute('position').count;

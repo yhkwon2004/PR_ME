@@ -1,6 +1,6 @@
 // 프로젝트와 함께한 기관 — 근거: 상장에 인쇄된 수여 기관(awards.json), projects.json의 팀·요약, 2026 Notion 포트폴리오,
 // yhkwon2004/portfoli의 기관 목록. 로고는 각 기관 공식 사이트의 원본 파일을 흰색 단색으로만 바꿨다(비율 유지).
-// 로고 출처: WKU image.wku.ac.kr · JBNU jbnu.ac.kr · KSAE ksae.org · CCEI ccei.creativekorea.or.kr
+// 로고 출처: WKU image.wku.ac.kr · JBNU jbnu.ac.kr · CCEI ccei.creativekorea.or.kr
 // CAMTIC camtic.co.kr · JBFC hyundai-motorsfc.com · GIST gist.ac.kr · JNU jnu.ac.kr · COSS coss.ac.kr.
 // 앵커사업단은 yhkwon2004/portfoli의 원본 로고 파일, 그 밖의 로고(HUSS · GICON · 한국연구재단 · 전북특별자치도 · 기빙플러스 ·
 // 국립군산대 · 정부 상징)는 상장에 인쇄된 로고·워터마크를 그대로 따 흰색 단색으로 바꾼 것이다(scratchpad 추출 도구, 모양을 새로 그리지 않음).
@@ -20,7 +20,6 @@ export const ORGS = {
   camtic: { name: '캠틱종합기술원', en: 'CAMTIC', logo: 'camtic', r: 3.82, url: 'http://www.camtic.co.kr/camtic' },
   jnu: { name: '전남대학교', en: 'Chonnam National University', logo: 'jnu', r: 5.0, url: 'https://www.jnu.ac.kr/' },
   coss: { name: 'COSS 첨단분야 혁신융합대학', en: 'COSS', logo: 'coss', r: 4.47, url: 'https://coss.ac.kr/' },
-  ksae: { name: '한국자동차공학회', en: 'KSAE', logo: 'ksae', r: 6.33, url: 'https://www.ksae.org/' },
   ccei: { name: '전북창조경제혁신센터', en: 'CCEI Jeonbuk', logo: 'ccei', r: 4.7, url: 'https://ccei.creativekorea.or.kr/jeonbuk/' },
   anchor: { name: '원광대학교 앵커사업단', en: 'WKU ANCHOR PROJECT', logo: 'anchor', r: 3.33, url: 'https://rise.wku.ac.kr/' },
   nrf: { name: '한국연구재단', en: 'NATIONAL RESEARCH FOUNDATION', logo: 'nrf', r: 1.35, url: 'https://www.nrf.re.kr/' },
@@ -76,8 +75,8 @@ const MANUAL = {
     ['nrf', '우수상 · 이사장상'],
   ],
   'legal-ai-platform': [['gist', '창업아이디어 경진대회 장려상']],
-  'av-competition': [['motie', '주관 자율주행 경진대회']],
-  'climate-dashboard': [['jst', 'Do-Dream 해커톤 최우수상 · 학장상']],
+  'av-competition': [['motie', '주최 자율주행 경진대회 · 장려상']],
+  'climate-dashboard': [['jst', 'Do-Dream 해커톤 최우수상 · JST 공유대학장상']],
   'ev-medical': [
     ['jbnu', '우수상 2회 · 공학교육혁신센터 · RIS 사업단'],
     ['jst', '미래수송기기 해커톤'],
@@ -103,7 +102,6 @@ const MANUAL = {
   'baekchul-sikhye': [['wku', 'LINC 3.0 창의대첩 대상 · 총장상']],
   'baja-ev-formula': [
     ['wku', '기계공학과 자작차 동아리'],
-    ['ksae', '자작차 제작'],
   ],
   'rehab-game': [['swu', '우수상 · 사업단장상']],
   'robot-push-hackathon': [['swu', '최우수상 · 사업단장상']],

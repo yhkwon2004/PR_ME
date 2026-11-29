@@ -1,0 +1,164 @@
+{
+  "items": [
+    {
+      "title": "점유 격자 지도 읽기와 장애물 팽창",
+      "en": "Occupancy-Grid Parsing and Distance-Based Obstacle Inflation",
+      "lead": "LiDAR로 만든 실제 지도 map.pgm의 세 픽셀 값 254 · 205 · 0을 빈 공간 · 미확인 · 장애물로 나누고, 통행할 수 없는 셀까지의 거리 d(x)로 비용 c(x)를 매깁니다. RViz 캡처에서 벽과 원기둥을 감싼 색 띠처럼, 로봇이 장애물과 거리를 두게 하는 비용 격자를 직접 만드는 단계입니다.",
+      "require": [
+        "점유 격자 영상 $I$ — 실제 `map.pgm` (P5, $W × H = 352 × 296$, 값 254 · 205 · 0)",
+        "inscribed 반경 $r_{ins}$, 팽창 반경 $r_{inf}$ [셀], 감쇠율 $γ$, 가중치 $η$"
+      ],
+      "ensure": [
+        "라벨 $m(x) ∈ {free, unknown, occupied}$ — 세 집합이 격자를 빠짐없이 나눔",
+        "거리 $d(x)$와 비용 $c(x) ∈ [1, 1 + η) ∪ {∞}$",
+        "성질: $c(x) = ∞ ⇔ d(x) ≤ r_{ins}$, 그 밖에서 $c$는 $d$에 대해 단조 감소",
+        "시간 복잡도: $O(HW · r_{inf}^2)$ — 원판 오프셋마다 격자 전체를 한 번 이동"
+      ],
+      "eqs": [
+        {
+          "m": "$m(x) = free$ ($I(x) = 254$),  $unknown$ ($I(x) = 205$),  $occupied$ ($I(x) = 0$)",
+          "label": "3값 분류"
+        },
+        {
+          "m": "$d(x) = min_{o ∈ B} |x − o|$,  $B = {x | m(x) ≠ free}$",
+          "label": "통행 불가 집합까지 거리"
+        },
+        {
+          "m": "$c(x) = ∞$ ($d ≤ r_{ins}$),  $1 + η·exp(−γ(d − r_{ins}))$ ($r_{ins} < d ≤ r_{inf}$),  $1$ (그 밖)",
+          "label": "팽창 비용"
+        }
+      ],
+      "lines": [
+        { "t": "**procedure** BuildCostmap($I$; $r_{ins}$, $r_{inf}$, $γ$, $η$)", "i": 0 },
+        { "t": "**for each** 셀 $x$ **do** $m(x) ← Classify(I(x))$", "i": 1, "c": "식 (1), 다른 값이면 오류" },
+        { "t": "$B ← {x | m(x) ≠ free}$;  $d(x) ← ∞$ $∀x$", "i": 1, "c": "미확인도 $B$에 (예시 선택)" },
+        { "t": "**for each** $δ ∈ ℤ^2$ **with** $|δ| ≤ r_{inf}$ **do**", "i": 1, "c": "원판 오프셋" },
+        { "t": "**for each** $x$ **with** $x + δ ∈ B$ **do**", "i": 2, "c": "배열 이동으로 한 번에" },
+        { "t": "$d(x) ← min(d(x), |δ|)$", "i": 3, "c": "식 (2), $r_{inf}$ 밖은 $∞$" },
+        { "t": "**for each** 셀 $x$ **do**", "i": 1 },
+        { "t": "**if** $d(x) ≤ r_{ins}$ **then** $c(x) ← ∞$", "i": 2, "c": "$B$ 자신 · inscribed" },
+        { "t": "**else if** $d(x) ≤ r_{inf}$ **then**", "i": 2 },
+        { "t": "$c(x) ← 1 + η·exp(−γ(d(x) − r_{ins}))$", "i": 3, "c": "식 (3), 비용 띠" },
+        { "t": "**else** $c(x) ← 1$", "i": 2 },
+        { "t": "**return** $(m, c, d)$", "i": 1 }
+      ],
+      "code": {
+        "file": "nav_grid.py",
+        "region": "costmap",
+        "title": "원판 오프셋으로 구한 거리 d(x)와 팽창 비용 c(x)"
+      },
+      "run": {
+        "file": "nav_grid.py",
+        "section": "map",
+        "title": "실제 map.pgm의 픽셀 수와, 예시 팽창 값으로 만든 비용 분포"
+      },
+      "note": "예시 값 — 지도 해상도(map.yaml)가 자료에 없어 모든 거리는 미터가 아닌 셀 단위입니다. 지수 감쇠 꼴의 비용 식 (3)과 r_ins = 3, r_inf = 8 셀, γ = 0.5, η = 10, 미확인 셀을 통행 불가 집합 B에 넣는 선택은 이 구현의 예시이며, 프로젝트에서 쓴 Nav2 비용지도 설정은 자료에 없습니다. 픽셀 수 60,643 · 39,478 · 4,071은 실제 map.pgm에서 센 값입니다."
+    },
+    {
+      "title": "전역 경로 계획 — A* (원리 재현)",
+      "en": "Consistent-Heuristic A* Global Planning on an 8-Connected Cost Grid",
+      "lead": "비용 격자 위에서 8-이웃 A*로 시작 셀에서 목표 셀까지 비용 합이 가장 작은 경로를 찾습니다. 이웃한 두 셀의 octile 휴리스틱 차가 그 사이 간선 비용을 넘지 않으므로(consistent) 목표가 처음 닫힐 때의 비용이 곧 최적이고, 실제 지도에서도 Dijkstra와 같은 비용을 더 적은 노드 확장으로 얻었습니다.",
+      "require": [
+        "비용 격자 $c$ (Algorithm 1), 시작 · 목표 셀 $S$, $G$ — $c(S), c(G) < ∞$",
+        "이웃 $N_8(u)$: 8방향, 대각 이동은 옆 두 셀이 모두 $c < ∞$일 때만"
+      ],
+      "ensure": [
+        "최소 비용 경로 $P = (S, …, G)$와 비용 $g(G)$, 도달할 수 없으면 **fail**",
+        "성질: $v ∈ N_8(u)$이면 $h(u) − h(v) ≤ |u − v| ≤ w(u, v)$ — $h$가 consistent하여 $u$가 닫힐 때 $g(u)$는 최적",
+        "검증: $h ≡ 0$ (Dijkstra)과 같은 $g(G)$ — 단위 테스트와 실행 결과",
+        "시간 복잡도: $O(N log N)$, $N$ = 통행 가능 셀 수 (이진 힙)"
+      ],
+      "eqs": [
+        {
+          "m": "$f(u) = g(u) + h(u)$,  $h(u) = max(|Δi|, |Δj|) + (√2 − 1)·min(|Δi|, |Δj|)$,  $(Δi, Δj) = u − G$",
+          "label": "평가 함수 · octile 휴리스틱"
+        },
+        {
+          "m": "$w(u, v) = |u − v| · (c(u) + c(v)) / 2$,  $v ∈ N_8(u)$",
+          "label": "간선 비용"
+        }
+      ],
+      "lines": [
+        { "t": "**procedure** AStar($c$, $S$, $G$)", "i": 0 },
+        { "t": "$g(S) ← 0$;  $π(S) ← nil$;  OPEN ← {$(h(S), S)$};  CLOSED ← ∅", "i": 1 },
+        { "t": "**while** OPEN ≠ ∅ **do**", "i": 1 },
+        { "t": "OPEN에서 $f$가 최소인 $u$를 꺼냄", "i": 2, "c": "식 (4), 이진 힙" },
+        { "t": "**if** $u ∈$ CLOSED **then continue**", "i": 2, "c": "낡은 항목 (lazy deletion)" },
+        { "t": "CLOSED ← CLOSED ∪ {$u$}", "i": 2 },
+        { "t": "**if** $u = G$ **then return** Backtrack($π$, $G$), $g(G)$", "i": 2 },
+        { "t": "**for each** $v ∈ N_8(u)$ ∖ CLOSED **with** $g(u) + w(u, v) < g(v)$ **do**", "i": 2, "c": "식 (5)" },
+        { "t": "$g(v) ← g(u) + w(u, v)$;  $π(v) ← u$", "i": 3 },
+        { "t": "OPEN에 $(g(v) + h(v), v)$ 추가", "i": 3, "c": "동점은 삽입 순서" },
+        { "t": "**return** **fail**", "i": 1, "c": "도달 불가" }
+      ],
+      "code": {
+        "file": "nav_grid.py",
+        "region": "astar",
+        "title": "lazy deletion 이진 힙 A* — h_weight = 0이면 Dijkstra"
+      },
+      "run": {
+        "file": "nav_grid.py",
+        "section": "astar",
+        "title": "실제 지도 위 예시 셀 S → G 경로 — Dijkstra와 비용 일치"
+      },
+      "note": "원리 재현 · 예시 값 — 실제 map.pgm 위에서 전역 경로 계획의 원리를 다시 구현한 것입니다. 프로젝트에서 Nav2가 쓴 전역 플래너 플러그인과 파라미터는 자료에 없으며, 이 A*는 그 플러그인의 코드가 아닙니다. 8-이웃 · 모서리 자르기 금지 · 간선 비용 식 (5)는 이 구현의 선택이고, 시작 S = (40, 30)과 목표 G = (215, 322) (행, 열)은 예시 셀입니다."
+    },
+    {
+      "title": "Pure Pursuit 경로 추종",
+      "en": "Pure Pursuit Path Tracking with Circle–Segment Look-Ahead on a Unicycle Model",
+      "lead": "스터디 자료의 Pure Pursuit 곡률 식을 코드로 옮겨, 로봇에서 l_d만큼 떨어진 경로 위 전방 주시점을 향해 곡률 k = 2·sin α / l_d의 원호로 움직이게 합니다. 이 합성 시뮬레이션에서 같은 A* 경로를 l_d만 바꿔 따라가 보면, l_d가 작을수록 경로에 붙고 클수록 곡률은 작아지는 대신 모퉁이를 크게 가로지릅니다.",
+      "require": [
+        "경로 $P = (P_0, …, P_{M−1})$ — A* 셀 경로를 연속 좌표 $(x, y)$ [셀]로, 이웃한 두 점은 서로 다름",
+        "전방 주시 거리 $l_d$, 속도 $v$, 간격 $Δt$, 도달 판정 $ε$, 탐색 창 $n_w$, 최대 주기 $N_{max}$"
+      ],
+      "ensure": [
+        "궤적 $(x_n, y_n, θ_n)$, 도달 여부, 횡방향 오차 $e_n = dist((x_n, y_n), P)$",
+        "성질: $|q − p| = l_d$인 동안 $|k| ≤ 2 / l_d$ — 회전 반경 $R ≥ l_d / 2$",
+        "시간 복잡도: 주기마다 $O(n_w + M)$ — 진행 지수 · 전방 주시점 탐색과 오차 계산"
+      ],
+      "eqs": [
+        {
+          "m": "$α = atan2(y_q − y, x_q − x) − θ$,  $|q − p| = l_d$",
+          "label": "전방 주시점 방향각"
+        },
+        {
+          "m": "$k = 1 / R = 2·sin α / l_d$,  $ω = v·k$",
+          "label": "Pure Pursuit 곡률"
+        },
+        {
+          "m": "$dx/dt = v cos θ$,  $dy/dt = v sin θ$,  $dθ/dt = ω$",
+          "label": "unicycle 운동 모델"
+        }
+      ],
+      "lines": [
+        { "t": "**function** LookAhead($P$, $p$, $s$, $l_d$)", "i": 0 },
+        { "t": "**for** $m ← s$ **to** $M − 2$ **do**", "i": 1 },
+        { "t": "**if** $|P_{m+1} − p| ≥ l_d$ **then return** $P_m + λ(P_{m+1} − P_m)$", "i": 2, "c": "$|q − p| = l_d$의 큰 근 $λ ∈ [0, 1]$, 근이 없으면 최근접점" },
+        { "t": "**return** $P_{M−1}$", "i": 1, "c": "끝 구간: 목표점" },
+        { "t": "**procedure** PurePursuit($P$, $l_d$, $v$, $Δt$, $ε$, $n_w$, $N_{max}$)", "i": 0 },
+        { "t": "$p = (x, y) ← P_0$;  $θ ←$ 선분 $P_0P_1$의 방향;  $s ← 0$", "i": 1 },
+        { "t": "**for** $n ← 0$ **to** $N_{max} − 1$ **do**", "i": 1 },
+        { "t": "**if** $|P_{M−1} − p| < ε$ **then return** 도달", "i": 2 },
+        { "t": "$s ← argmin_m |P_m − p|$,  $s ≤ m < s + n_w$", "i": 2, "c": "진행 지수, 뒤로 가지 않음" },
+        { "t": "$q ←$ LookAhead($P$, $p$, $s$, $l_d$)", "i": 2 },
+        { "t": "$α ← atan2(y_q − y, x_q − x) − θ$", "i": 2, "c": "식 (6), $(−π, π]$로" },
+        { "t": "$k ← 2·sin α / |q − p|$;  $ω ← v·k$", "i": 2, "c": "식 (7), 보통 $|q − p| = l_d$" },
+        { "t": "$θ_{mid} ← θ + ωΔt / 2$", "i": 2, "c": "중점 적분" },
+        { "t": "$p ← p + vΔt·(cos θ_{mid}, sin θ_{mid})$;  $θ ← θ + ωΔt$", "i": 2, "c": "식 (8)" },
+        { "t": "$e_n ← dist(p, P)$", "i": 2, "c": "횡방향 오차" },
+        { "t": "**return** 미도달", "i": 1 }
+      ],
+      "code": {
+        "file": "nav_grid.py",
+        "region": "pursuit",
+        "title": "원-선분 교점으로 찾은 전방 주시점과 곡률 k = 2·sin α / l_d"
+      },
+      "run": {
+        "file": "nav_grid.py",
+        "section": "pursuit",
+        "title": "합성 시뮬레이션 — l_d 3값에 따른 횡방향 오차 · 곡률"
+      },
+      "note": "합성 시뮬레이션 · 예시 값 — 실제 로봇 주행 기록이 아니라, 이 코드 안에서 unicycle 운동 모델(예시 선택)로 A* 경로를 따라간 결과입니다. l_d = 3 · 6 · 12 셀, v = 0.5 셀/step, Δt = 1 step, ε = 1 셀, n_w = 20, N_max = 20,000은 예시 값입니다. Pure Pursuit은 스터디 주제였고, 영상 속 Follow Waypoint 주행에서 Nav2가 쓴 컨트롤러는 자료에 없습니다."
+    }
+  ]
+}

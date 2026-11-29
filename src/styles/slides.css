@@ -70,6 +70,8 @@
     var(--deck);
   transform: translate(-50%, -50%) scale(var(--s));
   transform-origin: 50% 50%;
+  /* 크기가 정해진 무대(1600×900): 한 장의 배치 · 그리기가 다른 장 · 페이지로 번지지 않게 — 넘침 재기(slides.js fit)가 장마다 덱 전체를 다시 배치하지 않는다 */
+  contain: strict;
 }
 .sl-in {
   position: absolute;
@@ -1311,6 +1313,7 @@
   }
   .pg-slides.is-flow .sl-stage {
     --k: 1 !important;
+    contain: none; /* 세로 넘김: 무대가 글 길이만큼 늘어난다 */
     position: relative;
     left: auto;
     top: auto;
@@ -1965,6 +1968,19 @@
   text-wrap: pretty;
 }
 
+/* 구조도: 도식 한 장을 무대 폭 가득(설명 줄 자리를 빼고 높이 · 폭 중 작은 쪽) */
+.sl-tarch {
+  display: flex;
+  height: 100%;
+}
+.sl-tarch > .sl-fig {
+  flex: 1;
+  align-self: stretch;
+}
+.sl-tarch > .sl-fig:has(figcaption) {
+  --cap: 64px;
+}
+
 /* 기술 풀이: 글 | 그림 */
 .sl-tdeep {
   display: grid;
@@ -1975,6 +1991,9 @@
 }
 .sl-tdeep.is-tall {
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+}
+.sl-tdeep:has(> .sl-fig .sl-pic[data-kind='chart'][data-sm]) {
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
 }
 .sl-tdeep > .sl-fig {
   align-self: stretch;
@@ -2143,9 +2162,14 @@
 @media screen {
   .pg-slides.is-flow .sl-tenv,
   .pg-slides.is-flow .sl-tdeep,
-  .pg-slides.is-flow .sl-tnotes {
+  .pg-slides.is-flow .sl-tnotes,
+  .pg-slides.is-flow .sl-tarch {
     display: block;
     height: auto;
+  }
+  /* 구조도는 글자가 많아 사진(화면 높이의 44%)보다 크게 — 세로 화면은 세로로 다시 그린 그림이 폭 가득 */
+  .pg-slides.is-flow .sl-tarch .sl-pic {
+    width: min(100%, calc(78svh * var(--ar)));
   }
   .pg-slides.is-flow .sl-tenv-b {
     margin-top: 28px;
@@ -2254,6 +2278,10 @@
     width: min(100%, calc(85svh * var(--ar)));
     max-height: 85svh;
   }
+  .pg-slides.is-flow .sl-tarch .sl-pic {
+    width: 100%;
+    max-height: none;
+  }
   .pg-slides.is-flow .sl-rec li {
     grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1.1fr);
     gap: 14px;
@@ -2264,5 +2292,164 @@
   }
   .pg-slides.is-flow .sl-rec.no-when li {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+}
+
+/* 알고리즘 · 구현: 한 장에 알고리즘 하나 — 알고리즘 상자 · 식 | 코드 · 실행 결과(기본 모양은 brief.css의 .al-*).
+   글자는 넘치는 장만 줄이는 배율(--k)을 따른다. 무대에서는 코드를 가로로 넘기지 않는다(한 줄 76자 안) */
+/* ① 알고리즘 상자 | 식 */
+.sl-talgo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  gap: calc(34px * var(--k));
+  height: 100%;
+  align-items: center;
+}
+/* ② 코드 | 실행 결과 */
+.sl-tcode {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  gap: calc(28px * var(--k));
+  height: 100%;
+  align-items: center;
+}
+.sl-talgo.is-one,
+.sl-tcode.is-one {
+  grid-template-columns: minmax(0, 980px);
+  justify-content: center;
+}
+/* 식 칸이 좁아도 이름은 위, 식은 그 아래 한 줄로 */
+.sl-talgo .sl-tb .al-eq {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 0;
+}
+.sl-talgo .sl-tb .al-eq-l {
+  grid-column: 1 / -1;
+}
+.sl-talgo .sl-tb .al-eq-m {
+  text-align: left;
+}
+.sl-ta,
+.sl-tb {
+  display: grid;
+  gap: calc(12px * var(--k));
+  align-content: center;
+  min-width: 0;
+}
+.sl-tcode .al-tab {
+  padding: calc(7px * var(--k)) calc(12px * var(--k));
+  font-size: calc(13px * var(--k));
+}
+.sl-tcode .al-pre {
+  padding: calc(9px * var(--k)) 0;
+  overflow: hidden;
+  font-size: calc(14.5px * var(--k));
+  line-height: 1.55;
+}
+.sl-tcode .al-code figcaption,
+.sl-tcode .al-run figcaption {
+  font-size: calc(13px * var(--k));
+}
+.sl-talgo .al-box {
+  padding: 0 calc(20px * var(--k)) calc(12px * var(--k));
+  font-size: calc(17px * var(--k));
+}
+.sl-talgo .al-eqs {
+  padding: calc(10px * var(--k)) calc(20px * var(--k));
+}
+.sl-talgo .al-eq-m {
+  font-size: calc(19px * var(--k));
+}
+.sl-talgo .al-eq-l {
+  font-size: calc(14px * var(--k));
+}
+.sl-talgo .al-tab {
+  padding: calc(7px * var(--k)) calc(12px * var(--k));
+  font-size: calc(13px * var(--k));
+}
+.sl-talgo .al-lang {
+  font-size: calc(11px * var(--k));
+}
+.sl-talgo .al-pre {
+  padding: calc(9px * var(--k)) 0;
+  overflow: hidden;
+  font-size: calc(14px * var(--k));
+  line-height: 1.55;
+}
+.sl-talgo .al-code figcaption,
+.sl-talgo .al-run figcaption {
+  font-size: calc(13px * var(--k));
+}
+@media screen {
+  .pg-slides.is-flow .sl-talgo,
+  .pg-slides.is-flow .sl-tcode {
+    display: block;
+    height: auto;
+  }
+  .pg-slides.is-flow .sl-tcode .sl-tb {
+    margin-top: 14px;
+  }
+  .pg-slides.is-flow .sl-tcode .al-pre {
+    overflow-x: auto;
+    font-size: 12px;
+  }
+  .pg-slides.is-flow .sl-tcode .al-tab {
+    font-size: 11.5px;
+  }
+  /* 기술 풀이의 도식 · 그래프(종이 그림)는 사진(화면 높이의 44%)보다 크게 — 세로 화면은 세로로 다시 그린 그림이 폭 가득 */
+  .pg-slides.is-flow .sl-tdeep .sl-pic[data-kind='chart'] {
+    width: min(100%, calc(78svh * var(--ar)));
+  }
+  .pg-slides.is-flow .sl-tb {
+    margin-top: 16px;
+  }
+  .pg-slides.is-flow .sl-ta {
+    gap: 10px;
+  }
+  .pg-slides.is-flow .sl-talgo .al-box {
+    padding: 0 12px 10px;
+    font-size: 14px;
+  }
+  .pg-slides.is-flow .sl-talgo .al-eq-m {
+    font-size: 15.5px;
+  }
+  .pg-slides.is-flow .sl-talgo .al-eq-l {
+    font-size: 12.5px;
+  }
+  .pg-slides.is-flow .sl-talgo .al-pre {
+    overflow-x: auto;
+    font-size: 12px;
+  }
+  .pg-slides.is-flow .sl-talgo .al-tab {
+    font-size: 11.5px;
+  }
+}
+
+/* 코드 | 실행 결과 아래 칸 폭 가득 */
+.sl-tcode > .sl-anote {
+  grid-column: 1 / -1;
+  align-self: start;
+}
+/* 구현 장 아래 한 줄: 이 코드가 무엇인지(포트폴리오용으로 다시 구현한 코드) · 예시 값 · 합성 데이터 표시 — 상세 페이지의 .al-foot · .al-note와 같은 내용 */
+.sl-anote {
+  display: -webkit-box;
+  margin: calc(10px * var(--k)) 0 0;
+  overflow: hidden;
+  font-size: calc(12.5px * var(--k));
+  line-height: 1.5;
+  color: var(--muted);
+  word-break: keep-all;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+@media print {
+  .sl-anote {
+    display: block;
+  }
+}
+@media screen {
+  .pg-slides.is-flow .sl-anote {
+    display: block;
+    font-size: 12px;
   }
 }

@@ -3,6 +3,7 @@
 // 3D에는 카드 색으로 지평선 · 바닥 격자 · 역광 · 화면 그레이드를 물들인다.
 import * as THREE from 'three';
 import { projects } from '../data/projects.js';
+import { onResize } from '../core/schedule.js';
 
 const DEFAULT = '#5ef2ff';
 // 휴대폰: 흐린 사진 · 흐르는 사진 줄은 3D 위 합성이 무거워 빼고, 색 번짐 · 연도 · 3D 물들임만 남긴다
@@ -58,7 +59,7 @@ export function createMood({ getStage, reducedMotion }) {
     roots.forEach((x) => x.style.setProperty('--ay', v));
   }
   let resizeT = 0;
-  addEventListener('resize', () => {
+  onResize(() => {
     clearTimeout(resizeT);
     resizeT = setTimeout(placeY, 120);
   });

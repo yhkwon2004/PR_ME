@@ -6,6 +6,10 @@ import { AWARDS, awardsOf, bestOf, TIER_KEY } from '../data/awards.js';
 import { HISTORY, HISTORY_YEARS } from '../data/history.js';
 import { PRESS, pressOf } from '../data/press.js';
 import { DOMAIN_SKILLS, SKILLS, CERTS, SKILL_COUNT } from '../data/skills.js';
+import { algoBox, eqsHtml, codePanel, runPanel, numbered, ALGO_NOTE } from '../ui/algo.js';
+import { algoCount, algosReady, loadAlgos, algosOf } from '../data/algos.js';
+import { onResize } from '../core/schedule.js';
+import { overlaySettled } from '../ui/overlay.js';
 // 발표 슬라이드(slides.js + slides.css)는 그 주소에 들어설 때 받는다 — 필름 첫 화면의 짐을 늘리지 않게(apply가 기다린다)
 let slidesMod = null;
 const loadSlides = () => (slidesMod ? Promise.resolve(slidesMod) : import('./slides.js').then((m) => (slidesMod = m)));
@@ -803,6 +807,24 @@ const headline = (h) => {
   const i = h.indexOf(', ');
   return i < 0 ? caps(sep(h)) : `${caps(sep(h.slice(0, i)))}, <span class="db-hl-t">${caps(sep(h.slice(i + 2)))}</span>`;
 };
+// 이어진 프로젝트: 작은 카드(대표 사진 · 관계 · 제목 · 한 줄) — 없는 id는 빼고, 하나도 없으면 구역을 두지 않는다
+function relatedHtml(list = []) {
+  const items = list.map((r) => ({ ...r, p: byId(r.id) })).filter((r) => r.p);
+  if (!items.length) return '';
+  return `<ul class="db-rel">${items
+    .map(
+      ({ p, rel, note }) => `<li><a class="db-rel-a" href="${p.path}" data-link>
+        <span class="db-rel-media${p.cover ? '' : ' is-type'}">${
+          p.cover ? `<img src="${esc(p.cover.thumb)}" alt="" loading="lazy" decoding="async" />` : `<span aria-hidden="true">${esc(categoryOf(p.category).label)}</span>`
+        }</span>
+        <span class="db-rel-t">${rel || p.year ? `<span class="db-rel-k">${[rel, p.year].filter(Boolean).map(esc).join(' · ')}</span>` : ''}<b>${sep(p.title)}</b>${
+          note ? `<span class="db-rel-n">${caps(sep(note))}</span>` : ''
+        }</span>
+        <span class="db-rel-go" aria-hidden="true">→</span>
+      </a></li>`
+    )
+    .join('')}</ul>`;
+}
 function briefSection(p, awards) {
   const b = p.brief;
   const facts = [
@@ -839,6 +861,7 @@ function briefSection(p, awards) {
         ['results', '결과', 'RESULTS', b.results.length && `<ul class="db-list is-check">${b.results.map(li).join('')}</ul>`],
         ['learned', '배운 점', 'LEARNED', b.learned && `<blockquote class="db-quote"><p>${caps(sep(b.learned))}</p></blockquote>`],
         ['next', '다음', 'NEXT', b.next && `<p class="db-p">${caps(sep(b.next))}</p>`],
+        ['related', '이어진 프로젝트', 'RELATED', relatedHtml(b.related)],
       ].filter(([, , , v]) => v)
     : [];
   // 기간 한 칸뿐이면(위 히어로에 이미 연도가 있다) 구역을 두지 않는다
@@ -857,21 +880,23 @@ function briefSection(p, awards) {
   </section>`;
 }
 
-// 기술 노트(briefs.json의 tech): 한 줄 요약 → 01 사용 환경(이름 | 값 표) → 02 처리 흐름(번호 · 잇는 선) → 03 기술 풀이(글 · 목록 · 그림 —
-// 그림은 눌러 확대) → 04 기록(언제 · 무엇을 · 결과). 있는 것만, 번호는 보이는 것끼리 — 기술 노트가 없으면 구역을 두지 않는다.
+// 기술 노트(briefs.json의 tech): 한 줄 요약 → 01 사용 환경(이름 | 값 표) → 02 처리 흐름(번호 · 잇는 선) → 03 구조도(시스템 전체 도식 —
+// 넓게) → 04 기술 풀이(글 · 목록 · 그림 — 그림은 눌러 확대) → 05 알고리즘 · 구현(학술지식 알고리즘 상자 · 식 | 실제 코드 · 실행 결과)
+// → 06 기록(언제 · 무엇을 · 결과). 있는 것만, 번호는 보이는 것끼리 — 기술 노트가 없으면 구역을 두지 않는다.
 // 풀이에 쓴 프로젝트 사진은 아래 스토리 · 갤러리에서 다시 보이지 않는다(techFiles)
-export const techFiles = (p) => new Set((p.tech?.deep || []).map((d) => d.figure?.file).filter(Boolean));
+export const techFiles = (p) =>
+  new Set([...(p.tech?.diagrams || []), ...(p.tech?.deep || []).map((d) => d.figure)].map((f) => f?.file).filter(Boolean));
+// 기술 노트의 그림을 화면에 놓이는 순서대로: 구조도(처리 흐름 다음) → 기술 풀이의 그림. techSection의 data-tfig 번호와 같은 순서
+const techFigs = (p) => [...(p.tech?.diagrams || []), ...(p.tech?.deep || []).map((d) => d.figure).filter(Boolean)];
 // 휴대폰 폭용 그림(figure.sm — 글자를 키운 세로 그래프)으로 바꾸는 기준: 세로 화면 · 680px 이하(눕힌 휴대폰은 넓은 그림 그대로).
 // <picture>의 source · 라이트박스 · CSS(brief.css · slides.css)와 같은 값
 export const SMALL_FIG = '(max-width: 680px) and (orientation: portrait)';
 // 확대 보기(라이트박스)의 풀이 그림: 그림 비율(fit · ratio)대로 확대 칸을 채운다 — 원래 크기에서 멈춰 본문보다 작아지지 않게(main.css .is-fit)
 export const techMedia = (p, small = false) =>
-  (p.tech?.deep || [])
-    .filter((d) => d.figure)
-    .map((d) => {
-      const f = small && d.figure.sm ? d.figure.sm : d.figure;
-      return { type: 'image', src: f.src, caption: d.figure.caption, paper: d.figure.kind === 'chart', fit: true, ratio: f.ratio };
-    });
+  techFigs(p).map((g) => {
+    const f = small && g.sm ? g.sm : g;
+    return { type: 'image', src: f.src, caption: g.caption, paper: g.kind === 'chart', fit: true, ratio: f.ratio };
+  });
 // 그림 한 장(<img>)에 휴대폰 폭용 그림이 있으면 <picture>로 감싼다(상세 페이지 — 슬라이드는 slides.js pic()이 그림 두 장을 CSS로 바꾼다)
 export const withSmall = (f, imgHtml) => (f.sm ? `<picture><source media="${SMALL_FIG}" srcset="${esc(f.sm.src)}" />${imgHtml}</picture>` : imgHtml);
 function techSection(p) {
@@ -879,14 +904,17 @@ function techSection(p) {
   if (!t) return '';
   const li = (x) => `<li>${caps(tsep(x))}</li>`;
   let fk = 0;
-  const figure = (f) => {
+  // wide: 구조도 — 본문 폭(약 1100px)까지 넓게(그래프의 760px 상한 없이)
+  const figure = (f, wide = false) => {
     const k = fk++;
     // 세로 그림(논문 쪽 · 세로 화면)은 폭을 줄여 한 화면 높이 안에(.is-tall). 작은 사진(지도 한 장 352px 같은)은 원래 크기의
     // 1.4배까지만 키운다 — 흐려지지 않게. 그래프(SVG)는 그림 크기에 맞춰 420 ~ 760px(4×4 패턴 같은 작은 그림이 화면 폭만큼 커지지 않게)
-    const mw = !f.w ? '' : `;--mw:${Math.round(f.kind === 'chart' ? Math.min(760, Math.max(420, f.w * 1.6)) : f.w * 1.4)}px`;
+    const mw = !f.w
+      ? ''
+      : `;--mw:${Math.round(wide ? Math.min(1100, Math.max(760, f.w * 1.5)) : f.kind === 'chart' ? Math.min(760, Math.max(420, f.w * 1.6)) : f.w * 1.4)}px`;
     // 휴대폰 폭용 그림(f.sm)이 있으면 세로 화면 · 680px 이하에서 그 그림 · 그 비율로(brief.css의 [data-sm])
     const ar = (r) => Math.min(2.6, Math.max(0.5, r)).toFixed(3);
-    return `<figure class="dt-figure${f.ratio < 0.95 ? ' is-tall' : ''}"${f.sm ? ' data-sm' : ''} style="--ar:${ar(f.ratio)}${f.sm ? `;--ar-sm:${ar(f.sm.ratio)}` : ''}${mw}"><button type="button" class="dt-fig" data-tfig="${k}" data-kind="${esc(f.kind || 'photo')}" aria-label="${esc(f.caption || '그림')} 크게 보기">${withSmall(f, img(f, { sizes: '(max-width: 820px) 100vw, 900px' }))}<span class="dt-zoom" aria-hidden="true">확대</span></button>${f.caption ? `<figcaption>${sep(f.caption)}</figcaption>` : ''}</figure>`;
+    return `<figure class="dt-figure${wide ? ' is-wide' : ''}${f.ratio < 0.95 ? ' is-tall' : ''}"${f.sm ? ' data-sm' : ''} style="--ar:${ar(f.ratio)}${f.sm ? `;--ar-sm:${ar(f.sm.ratio)}` : ''}${mw}"><button type="button" class="dt-fig" data-tfig="${k}" data-kind="${esc(f.kind || 'photo')}" aria-label="${esc(f.caption || '그림')} 크게 보기">${withSmall(f, img(f, { sizes: '(max-width: 820px) 100vw, 900px' }))}<span class="dt-zoom" aria-hidden="true">확대</span></button>${f.caption ? `<figcaption>${sep(f.caption)}</figcaption>` : ''}</figure>`;
   };
   const hasWhen = t.records.some((r) => r.when);
   const blocks = [
@@ -906,6 +934,12 @@ function techSection(p) {
           .join('')}</ol>`,
     ],
     [
+      'arch',
+      '구조도',
+      'ARCHITECTURE',
+      t.diagrams.length && `<div class="dt-arch">${t.diagrams.map((f) => figure(f, true)).join('')}</div>`,
+    ],
+    [
       'deep',
       '기술 풀이',
       'DEEP DIVE',
@@ -920,6 +954,24 @@ function techSection(p) {
             </section>`
           )
           .join('')}</div>`,
+    ],
+    [
+      'algo',
+      '알고리즘 · 구현',
+      'ALGORITHM · CODE',
+      algosOf(p.id).length &&
+        `<div class="dt-algo">${numbered(algosOf(p.id))
+          .map(
+            ({ it, no, eq }) => `<article class="al-item">
+              ${it.lead ? `<p class="al-lead">${caps(tsep(it.lead))}</p>` : ''}
+              <div class="al-grid${it.code || it.run ? '' : ' is-one'}"><div class="al-a">${algoBox(it, no)}</div>${
+                it.code || it.run ? `<div class="al-b">${it.code ? codePanel(it.code) : ''}${it.run ? runPanel(it.run) : ''}</div>` : ''
+              }</div>
+              ${eqsHtml(it, eq)}
+              ${it.note ? `<p class="al-note">${caps(tsep(it.note))}</p>` : ''}
+            </article>`
+          )
+          .join('')}<p class="al-foot">${tsep(ALGO_NOTE)}</p></div>`,
     ],
     [
       'records',
@@ -942,7 +994,7 @@ function techSection(p) {
         ? `<ol class="db-blocks dt-blocks">${blocks
             .map(
               ([key, ko, en, v], k) =>
-                `<li class="db-b${key === 'deep' ? '' : ' reveal'}" data-k="${key}"><h3 class="db-k"><span class="db-no">${pad(k + 1)}</span><span class="db-ko">${ko}</span><span class="db-en">${en}</span></h3><div class="db-v">${v}</div></li>`
+                `<li class="db-b${key === 'deep' || key === 'algo' ? '' : ' reveal'}" data-k="${key}"><h3 class="db-k"><span class="db-no">${pad(k + 1)}</span><span class="db-ko">${ko}</span><span class="db-en">${en}</span></h3><div class="db-v">${v}</div></li>`
             )
             .join('')}</ol>`
         : ''
@@ -982,7 +1034,7 @@ function detailPage(p) {
   return `<article class="pg pg-detail" data-cat="${esc(p.category)}">
     ${bar({ href: '/works', label: '프로젝트 목록' })}
     <section class="d-hero${p.cover && p.cover.ratio >= 0.9 ? ' is-land' : ''}${p.cover ? '' : ' is-type'}" style="--ar:${(p.cover?.ratio || 1).toFixed(3)}">
-      <div class="d-hero-media">${p.cover ? media(p.cover, { eager: true, full: true }) : typeCover(p, 'is-hero')}</div>
+      <div class="d-hero-media">${p.cover ? media(p.cover, { eager: true, sizes: '100vw' }) : typeCover(p, 'is-hero')}</div>
       <div class="d-hero-text">
         <p class="d-cat"><span>${esc(c.label)}</span>${p.year ? `<span>${esc(p.year)}</span>` : ''}<span>${pad(i + 1)} / ${pad(projects.length)}</span></p>
         <h1 class="d-title">${sep(p.title)}</h1>
@@ -1115,13 +1167,21 @@ function detailPage(p) {
   </article>`;
 }
 
-export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
+// onPop: 뒤로 가기를 먼저 받을 겹친 창(필름의 목차) — 처리했으면 true
+export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) {
   const page = document.getElementById('page');
   const curtain = document.getElementById('curtain');
   const curtainLabel = curtain.querySelector('.curtain-label');
   let current = null; // {name, id, cat}
   let filmEntered = false;
-  let busy = false;
+  let busy = false; // 커튼이 도는 중(그동안 누른 링크 · 닫기는 queued로 이어서 한다)
+  let queued = null; // 커튼이 도는 동안 누른 이동 — 끝나면 이어서(누른 것을 버리지 않는다)
+  let vt = null; // 진행 중인 뷰 전환(페이지 ↔ 페이지)
+  let heroRO = null; // 상세 히어로 글 높이 재기(페이지를 떠나면 끊는다)
+  let heroMediaEl = null; // 스크롤 처리가 매번 찾지 않게 페이지를 열 때 잡아 둔다
+  let progressEl = null;
+  let stackedHero = false;
+  let saveT = 0;
   let observer = null;
   let gridCols = 0;
   let revealTimer = 0;
@@ -1135,8 +1195,12 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
     const text = page.querySelector('.d-hero-text');
     if (hero && text) hero.style.setProperty('--ht', `${text.offsetHeight}px`);
   };
-  addEventListener('resize', () => {
+  // 휴대폰에서 가로 사진 히어로는 글 위에 쌓인다 — 그때는 패럴랙스 없이
+  const measureHero = () => (stackedHero = innerWidth <= 820 && !!heroMediaEl?.parentElement.classList.contains('is-land'));
+  onResize(() => {
+    if (page.hidden) return;
     fitHero();
+    measureHero();
     const grid = page.querySelector('.works-grid');
     if (!grid) return;
     const cols = parseInt(getComputedStyle(grid).getPropertyValue('--cols'), 10);
@@ -1186,15 +1250,16 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
     return { name: 'works', cat: valid.length ? valid.join(',') : 'all' };
   };
 
-  function sweep(label, between) {
+  // 커튼: 필름 ↔ 페이지는 제목이 뜨는 영화 같은 커튼(약 1.7초). quick: 뷰 전환이 없는 브라우저의 페이지 ↔ 페이지 — 제목 없이 짧게(0.35초 + 0.4초)
+  function sweep(label, between, { quick = false } = {}) {
     if (reducedMotion) {
       between();
       return Promise.resolve();
     }
     busy = true;
-    curtainLabel.textContent = label || '';
+    curtainLabel.textContent = quick ? '' : label || '';
     return new Promise((resolve) => {
-      gsap
+      const tl = gsap
         .timeline({
           onComplete: () => {
             busy = false;
@@ -1202,26 +1267,64 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
             // 전환 중에 뒤로/앞으로 가기를 눌렀다면 끝난 뒤 현재 주소로 맞춘다
             if (pendingPop) {
               pendingPop = false;
-              apply(parse());
+              queued = null;
+              apply(parse(), { restore: history.state });
+            } else if (queued) {
+              // 커튼이 도는 동안 누른 링크 · 닫기는 버리지 않고 이어서
+              const q = queued;
+              queued = null;
+              q();
             }
           },
         })
-        .set(curtain, { visibility: 'visible', yPercent: 100 })
-        .to(curtain, { yPercent: 0, duration: 0.55, ease: 'power3.inOut' })
-        .fromTo(curtainLabel, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.3 }, '-=0.15')
-        .add(between)
-        .to(curtainLabel, { autoAlpha: 0, duration: 0.2 }, '+=0.12')
-        .to(curtain, { yPercent: -100, duration: 0.6, ease: 'power3.inOut' })
-        .set(curtain, { visibility: 'hidden' });
+        .set(curtain, { visibility: 'visible', yPercent: 100 });
+      if (quick)
+        tl.to(curtain, { yPercent: 0, duration: 0.35, ease: 'power3.in' })
+          .add(between)
+          .to(curtain, { yPercent: -100, duration: 0.4, ease: 'power3.out' });
+      else
+        tl.to(curtain, { yPercent: 0, duration: 0.55, ease: 'power3.inOut' })
+          .fromTo(curtainLabel, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.3 }, '-=0.15')
+          .add(between)
+          .to(curtainLabel, { autoAlpha: 0, duration: 0.2 }, '+=0.12')
+          .to(curtain, { yPercent: -100, duration: 0.6, ease: 'power3.inOut' });
+      tl.set(curtain, { visibility: 'hidden' });
     });
+  }
+
+  // 페이지 ↔ 페이지(목록 → 프로젝트 → 다음 프로젝트 · 슬라이드 · 뒤로): 뷰 전환으로 옛 페이지가 옅어지는 사이 새 페이지가 살짝 떠오르며
+  // 겹쳐 들어온다(0.3초, pages.css). 전환 중에도 누른 링크는 바로 간다(새 전환이 앞 전환을 끝내고 이어 간다).
+  // 뷰 전환이 없는 브라우저는 짧은 커튼. ready: 새 페이지가 자리 잡을 때까지(슬라이드의 첫 넘침 재기) 옛 모습을 잠깐 더 보인다
+  function morph(label, between, ready) {
+    if (reducedMotion) {
+      between();
+      return Promise.resolve();
+    }
+    if (!document.startViewTransition) return sweep(label, between, { quick: true });
+    const t = document.startViewTransition(async () => {
+      between();
+      await ready?.();
+    });
+    vt = t;
+    // 다음 전환이 앞 전환을 건너뛰면 ready가 거절된다(AbortError) — 처리하지 않은 거절로 콘솔에 남지 않게
+    t.ready.catch(() => {});
+    t.finished.catch(() => {}).finally(() => vt === t && (vt = null));
+    return t.updateCallbackDone.catch(() => {});
   }
 
   let pageMedia = [];
   let deck = null; // 발표 슬라이드(열려 있을 때만)
-  function mount(route) {
+  // restore: 뒤로 · 앞으로 가기로 돌아온 기록의 { scroll, focus } — 떠날 때 보던 자리와 누른 카드로
+  // deferFit: 전환 안에서 여는 슬라이드 — 첫 넘침 재기를 글꼴이 자리 잡은 뒤에 한 번만(전환이 deck.ready를 기다린다)
+  function mount(route, { restore = null, deferFit = false } = {}) {
+    clearTimeout(saveT);
+    heroRO?.disconnect();
+    heroRO = null;
     pageMedia = [];
     deck?.destroy();
     deck = null;
+    // 맨 위로는 옛 내용에서(이미 배치돼 있다) — 새 내용을 넣은 뒤에 scrollTop을 쓰면 그 자리에서 새 페이지 전체를 배치한다
+    if (!page.hidden && page.scrollTop) page.scrollTop = 0;
     page.classList.toggle('is-deck', route.name === 'slides');
     if (route.name === 'works') page.innerHTML = worksPage(route.cat);
     else if (route.name === 'slides') page.innerHTML = slidesMod.slidesPage(byId(route.id));
@@ -1233,15 +1336,22 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
       page.innerHTML = a.html;
     } else page.innerHTML = detailPage(byId(route.id));
     page.hidden = false;
-    page.scrollTop = 0;
     page.classList.remove('is-scrolled'); // 새 페이지는 맨 위 — 위 막대도 투명한 처음 모습으로
     document.body.classList.add('page-open');
-    bind(route);
+    heroMediaEl = page.querySelector('.d-hero-media');
+    progressEl = page.querySelector('.pg-progress');
+    measureHero();
+    bind(route, { deferFit });
     const p = route.name === 'detail' || route.name === 'slides' ? byId(route.id) : null;
     const name = { awards: 'Awards', skills: 'Skills', resume: 'Résumé' }[route.name] || 'Works';
     document.title = p ? `${p.title}${route.name === 'slides' ? ' — 발표 슬라이드' : ''} — 권용현 Physical AI Portfolio` : `${name} — 권용현 Physical AI Portfolio`;
     page.focus({ preventScroll: true });
     if (route.name === 'slides') return; // 슬라이드의 #3은 슬라이드 번호(덱이 읽는다)
+    // 뒤로 · 앞으로 가기로 돌아왔으면 떠날 때 보던 자리와 누른 카드로
+    if (restore && (restore.scroll > 0 || restore.focus)) {
+      restoreView(restore);
+      return;
+    }
     // 주소에 자리가 있으면(필름의 이력 항목에서 들어온 경우 등) 그 자리로 — 그림이 자리 잡은 뒤에
     // (브라우저가 스스로 #자리로 옮기는 스크롤 · 글꼴이 늦게 와 줄이 바뀌는 것까지 지나간 뒤 한 번 더 맞춘다)
     if (location.hash) {
@@ -1251,8 +1361,13 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
   }
 
   function unmount() {
+    clearTimeout(saveT);
+    heroRO?.disconnect();
+    heroRO = null;
+    heroMediaEl = progressEl = null;
     deck?.destroy();
     deck = null;
+    if (page.scrollTop) page.scrollTop = 0; // 다음에 열 페이지가 맨 위에서(숨긴 동안 스크롤 자리가 남지 않게)
     page.classList.remove('is-deck');
     page.hidden = true;
     page.innerHTML = '';
@@ -1304,6 +1419,52 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
 
   // 페이지 안의 한 자리로: 등장 전(아래로 밀린) 위치가 아니라 제자리 기준으로, 위 막대 높이만큼 띄운다.
   // 그 자리를 잠깐 밝혀 어디인지 알린다(이력 항목 등)
+  // 아래쪽 구획은 화면에 가까워질 때 그린다(content-visibility: auto — pages.css). 자리를 재고 옮길 때만 모두 그려 정확히 잰다 —
+  // 두 그림 뒤에 풀면 그린 크기를 기억한 채(contain-intrinsic-size: auto) 다시 쉬므로 자리가 어긋나지 않는다
+  let cvQ = 0;
+  function renderAll(fn) {
+    page.classList.add('cv-off');
+    const r = fn();
+    cancelAnimationFrame(cvQ);
+    cvQ = requestAnimationFrame(() => {
+      cvQ = requestAnimationFrame(() => {
+        cvQ = 0;
+        page.classList.remove('cv-off');
+      });
+    });
+    return r;
+  }
+  // 뒤로 · 앞으로 가기: 떠날 때의 스크롤 자리와 누른 카드(초점)로. 그 자리 위 · 화면 안의 구획은 등장 움직임 없이 제자리에
+  function restoreView({ scroll = 0, focus = null }) {
+    renderAll(() => {
+      page.scrollTop = scroll;
+      const els = [...page.querySelectorAll('.reveal:not(.is-in), .w-item:not(.is-in), .aw-cell:not(.is-in), .sk-dcard:not(.is-in)')];
+      const tops = els.map((el) => el.getBoundingClientRect().top); // 읽기를 모두 먼저
+      const shown = els.filter((el, k) => tops[k] < innerHeight);
+      shown.forEach((el) => {
+        el.style.transition = 'none';
+        el.classList.add('is-in');
+      });
+      if (shown.length) {
+        void page.offsetHeight; // 움직임 없이 그 모습으로 정해 둔 뒤에 전환을 되돌린다
+        shown.forEach((el) => (el.style.transition = ''));
+      }
+    });
+    const to = focus && page.querySelector(`a[href="${CSS.escape(focus)}"]`);
+    to?.focus({ preventScroll: true });
+  }
+  // 보던 자리를 지금 기록에 적어 둔다(뒤로 · 앞으로 가기로 돌아오면 그 자리로) — 스크롤이 멈추면 · 다른 페이지로 갈 때
+  function saveView(extra) {
+    clearTimeout(saveT);
+    if (!current || page.hidden || current.name === 'slides') return; // 주소창에서 #만 바꾼 기록(state 없음)에도 적는다
+    // 커튼이 도는 사이 뒤로 · 앞으로 가기를 눌렀다면 지금 기록은 화면의 페이지 것이 아니다 — 커튼이 끝나면 그 기록의 자리로 돌아가므로 덮어쓰지 않는다
+    if (pendingPop) return;
+    try {
+      history.replaceState({ ...history.state, scroll: Math.round(page.scrollTop), ...extra }, '');
+    } catch {
+      // 기록 쓰기가 너무 잦으면 브라우저가 막는다 — 다음 기회에
+    }
+  }
   function jumpTo(to, smooth = true) {
     if (!to) return;
     // 등장 전이거나 막 등장하는 중인 구획은 움직임 없이 제자리에 세운 뒤 잰다(아래로 밀린 만큼 어긋나지 않게)
@@ -1314,7 +1475,7 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
       void rv.offsetWidth;
       rv.style.transition = '';
     }
-    const y = to.getBoundingClientRect().top - new DOMMatrix(getComputedStyle(to).transform).m42 + page.scrollTop;
+    const y = renderAll(() => to.getBoundingClientRect().top - new DOMMatrix(getComputedStyle(to).transform).m42 + page.scrollTop);
     page.scrollTo({ top: Math.max(0, y - page.querySelector('.pg-bar').offsetHeight - 10), behavior: smooth && !reducedMotion ? 'smooth' : 'auto' });
     (to.querySelector('[tabindex="-1"]') || to).focus({ preventScroll: true });
     to.classList.remove('is-hit');
@@ -1329,14 +1490,14 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
 
 
 
-  function bind(route) {
+  function bind(route, { deferFit = false } = {}) {
     // 이미지 로드 페이드
     page.querySelectorAll('img').forEach((im) => {
       if (im.complete) im.classList.add('is-loaded');
       else im.addEventListener('load', () => im.classList.add('is-loaded'), { once: true });
     });
     if (route.name === 'slides') {
-      deck = slidesMod.createDeck(page.querySelector('.pg-slides'), { reducedMotion, onExit: exitDeck });
+      deck = slidesMod.createDeck(page.querySelector('.pg-slides'), { reducedMotion, onExit: exitDeck, deferFit });
       return;
     }
     // 스크롤 등장
@@ -1403,7 +1564,8 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
         revealTimer = setTimeout(() => shown.forEach((li) => (li.style.transitionDelay = '')), 1600);
       });
       // 끝나면 인라인 값을 지워 버튼의 CSS(걸러 볼 때 흐려짐 · 호버 들림)가 다시 듣게
-      gsap.fromTo(page.querySelectorAll('.works-title, .pg-tabs a, .aw-sum > button'), { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.04, ease: 'expo.out', delay: 0.2, clearProps: 'opacity,visibility,transform' });
+      if (!reducedMotion)
+        gsap.fromTo(page.querySelectorAll('.works-title, .pg-tabs a, .aw-sum > button'), { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.04, ease: 'expo.out', delay: 0.2, clearProps: 'opacity,visibility,transform' });
     } else if (route.name === 'works') {
       const grid = page.querySelector('.works-grid');
       gridCols = layoutGrid(grid);
@@ -1419,9 +1581,9 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
         items.forEach((li) => li.classList.toggle('is-out', cat !== 'all' && li.dataset.cat !== cat));
         gridCols = layoutGrid(grid);
         history.replaceState(history.state, '', cat === 'all' ? '/works' : `/works?c=${cat}`);
-        gsap.fromTo(items.filter((li) => !li.classList.contains('is-out')), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.03, ease: 'power3.out' });
+        if (!reducedMotion) gsap.fromTo(items.filter((li) => !li.classList.contains('is-out')), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.03, ease: 'power3.out' });
       });
-      gsap.fromTo(page.querySelectorAll('.works-title, .pg-tabs a, .chips button'), { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.04, ease: 'expo.out', delay: 0.2 });
+      if (!reducedMotion) gsap.fromTo(page.querySelectorAll('.works-title, .pg-tabs a, .chips button'), { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.04, ease: 'expo.out', delay: 0.2 });
     } else if (route.name === 'resume') {
       page.querySelector('[data-print]')?.addEventListener('click', () => print());
       page.querySelectorAll('[data-copy]').forEach((b) =>
@@ -1460,8 +1622,9 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
       fitHero();
       document.fonts?.ready.then(fitHero);
       const heroText = page.querySelector('.d-hero-text');
-      if (heroText && 'ResizeObserver' in window) new ResizeObserver(fitHero).observe(heroText);
-      gsap.fromTo(page.querySelectorAll('.d-hero-text > *'), { autoAlpha: 0, y: 36 }, { autoAlpha: 1, y: 0, duration: 1, stagger: 0.08, ease: 'expo.out', delay: 0.25 });
+      // 페이지를 떠나면(unmount · 다음 mount) 끊는다 — 프로젝트를 넘길 때마다 쌓이지 않게
+      if (heroText && 'ResizeObserver' in window) (heroRO = new ResizeObserver(fitHero)).observe(heroText);
+      if (!reducedMotion) gsap.fromTo(page.querySelectorAll('.d-hero-text > *'), { autoAlpha: 0, y: 36 }, { autoAlpha: 1, y: 0, duration: 1, stagger: 0.08, ease: 'expo.out', delay: 0.25 });
     }
     page.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
     // 분야 카드 · 자격 줄 · 연도 칩: 페이지 안의 그 구획으로(주소는 그대로)
@@ -1481,7 +1644,8 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
     page.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => shareLink(share)));
   }
 
-  async function apply(route, { animate = true } = {}) {
+  // restore: 뒤로 · 앞으로 가기로 온 기록(history.state) — 그 페이지를 떠날 때 적어 둔 스크롤 자리 · 초점
+  async function apply(route, { animate = true, restore = null } = {}) {
     // 발표 슬라이드: 모듈을 받은 뒤에 — 받는 사이 주소가 바뀌었으면(뒤로 가기 등) 이 이동은 버린다
     if (route.name === 'slides' && !slidesMod) {
       const at = location.pathname;
@@ -1495,7 +1659,14 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
       }
       if (location.pathname !== at && route.name === 'slides') return;
     }
-    if (lightbox.open) lightbox.close();
+    // 알고리즘 · 구현이 있는 프로젝트(상세 · 슬라이드)는 그 데이터를 받은 뒤에 — 받지 못하면 그 구역 없이 연다
+    const algoId = (route.name === 'detail' || route.name === 'slides') && byId(route.id)?.id;
+    if (algoId && algoCount(algoId) && !algosReady()) {
+      const at = location.pathname;
+      await loadAlgos().catch(() => {});
+      if (location.pathname !== at) return;
+    }
+    if (lightbox.open) lightbox.close('history'); // 주소가 바뀌며 닫힌다(연 기록은 이미 뒤에 있다)
     // 없는 프로젝트 주소는 아카이브 주소로 바로잡는다
     if (route.missing) {
       history.replaceState(history.state, '', '/works');
@@ -1520,16 +1691,29 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
       return;
     }
     const label = route.name === 'detail' || route.name === 'slides' ? byId(route.id).title : route.name === 'resume' ? 'RÉSUMÉ' : route.name.toUpperCase();
+    // 필름 → 페이지는 영화 같은 커튼, 페이지 → 페이지는 짧은 겹침 전환(morph)
+    const between = !animate ? 'none' : prev ? 'morph' : 'curtain';
     const doMount = () => {
       onOpen?.(route);
-      mount(route);
+      mount(route, { restore, deferFit: between !== 'none' });
     };
-    if (animate) await sweep(label, doMount);
+    if (between === 'morph') await morph(label, doMount, () => deck?.ready);
+    else if (between === 'curtain') await sweep(label, doMount);
     else doMount();
   }
 
-  function navigate(href, { replace = false } = {}) {
-    if (busy) return;
+  // from: 누른 링크(돌아왔을 때 초점을 돌려줄 카드 — Safari는 링크를 눌러도 초점을 주지 않는다)
+  function navigate(href, { replace = false, from = null } = {}) {
+    // 커튼이 도는 중이면 끝난 뒤에 이어서 · 겹친 창이 연 기록을 되돌리는 중이면 그 뒤에(누른 것을 버리지 않는다)
+    if (busy) {
+      queued = () => navigate(href, { replace, from });
+      return;
+    }
+    const settling = overlaySettled();
+    if (settling) {
+      settling.then(() => navigate(href, { replace, from }));
+      return;
+    }
     const url = new URL(href, location.origin);
     if (url.pathname + url.search === location.pathname + location.search) {
       // 같은 페이지 안의 다른 자리(#)
@@ -1548,13 +1732,23 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
     if (fromFilm && !keep) filmOpener = document.activeElement;
     // from: 바로 앞 주소 — 발표 슬라이드를 닫으면 그 프로젝트 페이지에서 열었을 때만 뒤로 가기
     const state = { app: true, depth, fromFilm, from: keep ? history.state.from : current ? location.pathname : '/' };
+    // 떠나는 페이지의 기록에 보던 자리와 누른 링크를 적어 둔다(뒤로 가기로 돌아오면 그대로)
+    if (!replace && current) {
+      const a = from || document.activeElement?.closest?.('a[href]');
+      saveView({ focus: a && page.contains(a) ? a.getAttribute('href') : null });
+    }
+    clearTimeout(saveT);
     if (replace) history.replaceState(state, '', url.pathname + url.search + url.hash);
     else history.pushState(state, '', url.pathname + url.search + url.hash);
     apply(parse());
   }
 
   function close() {
-    if (busy || backPending) return; // 두 번 눌러 포트폴리오 밖으로 나가지 않게
+    if (busy) {
+      queued = close;
+      return;
+    }
+    if (backPending) return; // 두 번 눌러 포트폴리오 밖으로 나가지 않게
     // 필름에서 한 단계 들어왔다면 뒤로 가기, 아니면 필름으로 새로 이동
     if (filmEntered && history.state?.fromFilm) {
       backPending = true;
@@ -1576,6 +1770,15 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
     } else navigate(to, { replace: true });
   }
 
+  // 화살표 키를 스스로 쓰는 곳: 입력 칸 · 코드 칸(pre — 옆으로 스크롤해 읽는다) · 키보드로 고른 스크롤 칸(tabindex=0) · 영상,
+  // 그리고 옆으로 스크롤되는 칸 안 — 그곳에 초점이 있으면 ← → 로 프로젝트를 넘기지 않는다
+  const ownsArrows = (el) => {
+    if (!el?.closest || el === page) return false;
+    if (el.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], pre, [tabindex="0"], video, audio, iframe, [role="slider"]')) return true;
+    for (let n = el; n && n !== page; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true;
+    return false;
+  };
+
   // 맨 위로 버튼(페이지가 길어 한참 내려왔을 때만)
   const toTop = document.createElement('button');
   toTop.type = 'button';
@@ -1588,24 +1791,40 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
     page.focus({ preventScroll: true });
   });
 
-  // 히어로 패럴랙스 · 읽은 만큼 차는 막대 · 맨 위로 버튼(리스너는 하나만)
+  // 히어로 패럴랙스 · 읽은 만큼 차는 막대 · 맨 위로 버튼(리스너는 하나만) — 그림마다 한 번(rAF), 요소는 페이지를 열 때 잡아 둔 것으로.
+  // 읽은 만큼 차는 막대는 스크롤에 묶인 CSS 애니메이션이 되는 브라우저에서는 CSS가(pages.css — 메인 스레드가 바빠도 스크롤과 함께) 맡는다
+  const cssProgress = !!window.CSS?.supports?.('animation-timeline: --pg');
+  let scrollQ = 0;
+  const onScroll = () => {
+    scrollQ = 0;
+    const y = page.scrollTop;
+    if (!cssProgress && progressEl) {
+      const max = page.scrollHeight - page.clientHeight;
+      progressEl.style.setProperty('--sp', max > 0 ? (y / max).toFixed(4) : '0');
+    }
+    toTop.classList.toggle('is-on', !!current && y > innerHeight * 1.2);
+    page.classList.toggle('is-scrolled', y > 40);
+    if (heroMediaEl && !reducedMotion && !stackedHero && y < innerHeight * 1.2) heroMediaEl.style.transform = `translate3d(0, ${y * 0.35}px, 0)`;
+  };
   page.addEventListener(
     'scroll',
     () => {
-      const media0 = page.querySelector('.d-hero-media');
-      const y = page.scrollTop;
-      const max = page.scrollHeight - page.clientHeight;
-      page.querySelector('.pg-progress')?.style.setProperty('--sp', max > 0 ? (y / max).toFixed(4) : '0');
-      toTop.classList.toggle('is-on', !!current && y > innerHeight * 1.2);
-      page.classList.toggle('is-scrolled', y > 40);
-      const stacked = innerWidth <= 820 && media0?.parentElement.classList.contains('is-land');
-      if (media0 && !reducedMotion && !stacked && y < innerHeight * 1.2) media0.style.transform = `translate3d(0, ${y * 0.35}px, 0)`;
+      if (!scrollQ) scrollQ = requestAnimationFrame(onScroll);
+      clearTimeout(saveT);
+      saveT = setTimeout(saveView, 250);
     },
     { passive: true }
   );
 
   // 슬라이드로 가는 단추에 손이 가면 모듈을 미리 받아 둔다(누르면 바로 열리게)
-  const warmSlides = (e) => e.target.closest?.('a[href$="/slides"]') && loadSlides().catch(() => {});
+  // 알고리즘 · 구현이 있는 프로젝트로 가는 링크도 그 데이터를 미리 받아 둔다
+  const warmSlides = (e) => {
+    const a = e.target.closest?.('a[href^="/works/"]');
+    if (!a) return;
+    const href = a.getAttribute('href');
+    if (href.endsWith('/slides')) loadSlides().catch(() => {});
+    if (algoCount(byId(href.split('/')[2])?.id) && !algosReady()) loadAlgos().catch(() => {});
+  };
   document.addEventListener('pointerover', warmSlides, { passive: true });
   document.addEventListener('focusin', warmSlides);
   // 내부 링크 가로채기
@@ -1615,15 +1834,18 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
     const href = a.getAttribute('href');
     if (!href || isExternal(href)) return;
     e.preventDefault();
-    navigate(href);
+    navigate(href, { from: a });
   });
   addEventListener('popstate', () => {
+    // 겹친 창(크게 보기 · 목차)이 열려 있으면 뒤로 가기는 그 창만 닫는다(그 창이 되돌린 기록도 여기서 끝난다)
+    if (lightbox.pop?.() || onPop?.()) return;
+    clearTimeout(saveT);
     backPending = false;
     if (busy) {
       pendingPop = true;
       return;
     }
-    apply(parse());
+    apply(parse(), { restore: history.state });
   });
 
   return {
@@ -1663,8 +1885,8 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose }) {
         close();
         return true;
       }
-      // 프로젝트 페이지: ← → 로 이전 · 다음 프로젝트(라이트박스 · 입력 칸에서는 그대로)
-      if (current.name === 'detail' && !lightbox.open && !e.target.closest?.('input, textarea') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      // 프로젝트 페이지: ← → 로 이전 · 다음 프로젝트(라이트박스 · 입력 칸 · 코드 칸 · 옆으로 스크롤되는 칸에서는 그 칸이 키를 쓴다)
+      if (current.name === 'detail' && !lightbox.open && !ownsArrows(e.target) && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
         page.querySelector(e.key === 'ArrowRight' ? '.d-next-card' : '.d-prev-link')?.click();
         return true;
       }

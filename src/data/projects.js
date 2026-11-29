@@ -51,10 +51,14 @@ function cleanBrief(b) {
       .filter((x) => x.issue || x.fix),
     learned: str(b.learned),
     next: str(b.next),
+    // 이어진 프로젝트(선행 · 후속 · 같은 기술): 이 포트폴리오 안의 다른 프로젝트 id와 관계 · 한 줄 설명
+    related: (Array.isArray(b.related) ? b.related : [])
+      .map((x) => ({ id: str(x?.id), rel: str(x?.rel), note: str(x?.note) }))
+      .filter((x) => x.id),
   };
   return Object.values(out).some((v) => (Array.isArray(v) ? v.length : v)) ? out : null;
 }
-// 기술 노트(briefs.json의 tech): 한 줄 요약 · 사용 환경 · 처리 흐름 · 기술 풀이 · 기록 — 빈 항목은 빼고, 다 비었으면 null.
+// 기술 노트(briefs.json의 tech): 한 줄 요약 · 사용 환경 · 처리 흐름 · 구조도 · 기술 풀이 · 기록 — 빈 항목은 빼고, 다 비었으면 null.
 // 풀이의 그림은 프로젝트 사진이면 그 사진 기록(크기 · 썸네일 · 종류)을 그대로 쓰고, 아니면(피치덱 그래프 SVG · 다른 프로젝트 사진)
 // 적힌 크기로 — SVG 그래프는 종류 'chart'(밝은 종이 위에 그린다)
 function cleanTech(t, images) {
@@ -80,6 +84,8 @@ function cleanTech(t, images) {
     lead: str(t.lead),
     env: arr(t.env).map((x) => ({ k: str(x?.k), v: str(x?.v) })).filter((x) => x.k && x.v),
     pipeline: arr(t.pipeline).map((x) => ({ t: str(x?.t), d: str(x?.d) })).filter((x) => x.t || x.d),
+    // 구조도: 시스템 전체를 한 장으로 그린 도식(SVG) — 처리 흐름 다음, 기술 풀이 앞에 넓게
+    diagrams: arr(t.diagrams).map(fig).filter(Boolean),
     deep: arr(t.deep)
       .map((x) => ({ h: str(x?.h), p: str(x?.p), list: strs(x?.list), figure: fig(x?.figure) }))
       .filter((x) => x.h || x.p || x.list.length),

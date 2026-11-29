@@ -11,6 +11,9 @@ import { profile } from '../content.js';
 import { projects, categoryOf } from '../data/projects.js';
 import { awardsOf, TIER_KEY } from '../data/awards.js';
 import { esc, pad, sep, tsep, hy, caps, koCls, LAUREL, isCertScan, teamHtml } from './site.js';
+import { algoBox, eqsHtml, codePanel, runPanel, numbered, ALGO_NOTE } from '../ui/algo.js';
+import { algosOf } from '../data/algos.js';
+import { onResize } from '../core/schedule.js';
 
 const W0 = 1600;
 const H0 = 900;
@@ -174,7 +177,7 @@ function plan(p) {
     }
   };
 
-  // 기술 노트(솔루션 · 과정 다음): 사용 환경 · 구성(이름 | 값 표 + 처리 흐름) → 기술 풀이(그림이 있는 꼭지는 한 장씩 글 | 그림,
+  // 기술 노트(솔루션 · 과정 다음): 사용 환경 · 구성(이름 | 값 표 + 처리 흐름) → 구조도(도식 한 장씩) → 기술 풀이(그림이 있는 꼭지는 한 장씩 글 | 그림,
   // 글뿐인 꼭지는 이어지는 것끼리 두 꼭지씩 한 장) → 실험 · 기록(다섯 건 안팎씩 한 장). 문구는 데이터 그대로
   const techSlides = () => {
     if (!tech) return;
@@ -193,6 +196,10 @@ function plan(p) {
         `<div class="sl-tenv${envHtml && flowHtml ? '' : ' is-one'}">${envHtml ? `<div class="sl-tenv-a"><h3 class="sl-k">사용 환경</h3>${envHtml}</div>` : ''}${flowHtml ? `<div class="sl-tenv-b"><h3 class="sl-k">처리 흐름</h3>${flowHtml}</div>` : ''}</div>`
       );
     }
+    // 구조도: 한 장에 도식 하나를 무대 폭 가득(휴대폰 세로 화면은 세로로 다시 그린 그림 — pic()의 data-sm)
+    (tech.diagrams || []).forEach((f) =>
+      push('tech-arch', '구조도', 'ARCHITECTURE', `<div class="sl-tarch">${fig(f, { sizes: '100vw' })}</div>`)
+    );
     const sec = (d) =>
       `${d.h ? `<h2 class="sl-th">${caps(tsep(d.h))}</h2>` : ''}${d.p ? `<p class="sl-tp">${caps(tsep(d.p))}</p>` : ''}${d.list.length ? list(d.list, 'sl-tlist', tsep) : ''}`;
     let texts = [];
@@ -216,6 +223,26 @@ function plan(p) {
       );
     });
     flushTexts();
+    // 알고리즘 · 구현: 알고리즘 하나에 두 장 — ① 알고리즘 상자 | 식, ② 코드 | 실행 결과. 한 장에 다 넣으면 글자 배율이 0.64까지 줄어
+    // 코드 · 의사코드가 8px대로 작아진다
+    numbered(algosOf(p.id)).forEach(({ it, no, eq }) => {
+      const eqs = eqsHtml(it, eq);
+      push(
+        'tech-algo',
+        '알고리즘',
+        'ALGORITHM',
+        `<div class="sl-talgo${eqs ? '' : ' is-one'}"><div class="sl-ta">${algoBox(it, no)}</div>${eqs ? `<div class="sl-tb">${eqs}</div>` : ''}</div>`
+      );
+      if (it.code || it.run)
+        push(
+          'tech-code',
+          '구현',
+          'CODE',
+          `<div class="sl-tcode${it.code && it.run ? '' : ' is-one'}">${it.code ? `<div class="sl-ta">${codePanel(it.code)}</div>` : ''}${
+            it.run ? `<div class="sl-tb">${runPanel(it.run)}</div>` : ''
+          }<p class="sl-anote">${tsep(ALGO_NOTE)}${it.note ? ` ${tsep(it.note)}` : ''}</p></div>`
+        );
+    });
     if (records.length) {
       const per = Math.ceil(records.length / Math.ceil(records.length / 5));
       for (let k = 0; k < records.length; k += per) {
@@ -421,7 +448,8 @@ export function slidesPage(p) {
 }
 
 // 슬라이드 넘김 · 화면 맞춤 · 인쇄 — 돌려주는 key(e)는 site.js가 키를 넘긴다
-export function createDeck(root, { reducedMotion = false, onExit } = {}) {
+// deferFit: 전환(뷰 전환 · 커튼) 안에서 열 때 — 첫 넘침 재기를 글꼴이 자리 잡은 뒤(최대 150ms) 한 번만 한다. ready가 그때 끝난다
+export function createDeck(root, { reducedMotion = false, onExit, deferFit = false } = {}) {
   const view = root.querySelector('.sl-view');
   const slides = [...root.querySelectorAll('.sl')];
   const N = slides.length;
@@ -452,28 +480,30 @@ export function createDeck(root, { reducedMotion = false, onExit } = {}) {
     const s = Math.min(innerWidth / W0, innerHeight / H0);
     root.style.setProperty('--s', s.toFixed(4));
   }
-  // 넘치는 슬라이드만 글자를 조금씩 줄인다(무대 크기는 늘 같으니 한 번 재면 된다 — 세로 화면에서도 인쇄를 위해 무대로 잰다)
+  // 넘치는 슬라이드만 글자를 조금씩 줄인다(무대 크기는 늘 같으니 한 번 재면 된다 — 세로 화면에서도 인쇄를 위해 무대로 잰다).
+  // 모든 장을 한꺼번에: 한 번에 모두 읽고(배치 한 번) → 넘친 장만 모두 쓴다 — 장마다 쓰고 읽기를 되풀이하면 읽을 때마다 덱 전체를
+  // 다시 배치했다(무대는 contain: strict라 한 장의 배치가 다른 장에 번지지 않는다 — 결과는 장마다 잰 것과 같다)
   function fit() {
     const was = root.classList.contains('is-flow');
     // 무대로 재는 동안(is-flow를 잠깐 뗀 동안) 세로 넘김의 스크롤 칸이 줄어 스크롤이 0으로 돌아간다 — 재고 나서 제자리로
     // (글꼴이 늦게 와 다시 잴 때 #5로 들어온 첫 화면이 1장으로 돌아가던 것)
     const top = view.scrollTop;
     root.classList.remove('is-flow');
-    slides.forEach((sl) => {
-      const st = sl.querySelector('.sl-stage');
-      // 본문 칸과 표지 글 칸 — 어느 쪽이든 넘치면
-      const boxes = [sl.querySelector('.sl-body'), ...sl.querySelectorAll('.sl-cover-text')];
-      const over = () => boxes.some((b) => b.scrollHeight > b.clientHeight + 2);
-      st.style.removeProperty('--k');
-      let k = 1;
-      for (let i = 0; i < 6 && over(); i++) {
-        k = +(k - 0.06).toFixed(2);
-        st.style.setProperty('--k', k);
-      }
-    });
+    // 본문 칸과 표지 글 칸 — 어느 쪽이든 넘치면
+    const items = slides.map((sl) => ({ st: sl.querySelector('.sl-stage'), boxes: [sl.querySelector('.sl-body'), ...sl.querySelectorAll('.sl-cover-text')].filter(Boolean), k: 1 }));
+    items.forEach((it) => it.st.style.removeProperty('--k'));
+    let todo = items;
+    for (let pass = 0; pass < 6 && todo.length; pass++) {
+      todo = todo.filter((it) => it.boxes.some((b) => b.scrollHeight > b.clientHeight + 2));
+      todo.forEach((it) => it.st.style.setProperty('--k', (it.k = +(it.k - 0.06).toFixed(2))));
+    }
     root.classList.toggle('is-flow', was);
     if (was && top) view.scrollTop = top;
   }
+  // 글꼴 조각이 아직 오는 중이면 다 온 뒤에 한 번 더(처음 잰 줄바꿈이 글꼴이 바뀌며 달라지므로) — 이미 다 왔으면 다시 재지 않는다
+  const fitAfterFonts = () => {
+    if (document.fonts?.status === 'loading') document.fonts.ready.then(() => alive && fit());
+  };
   function setMode() {
     flow = mq.matches;
     root.classList.toggle('is-flow', flow);
@@ -524,21 +554,26 @@ export function createDeck(root, { reducedMotion = false, onExit } = {}) {
 
   // 세로 화면: 스크롤로 보고 있는 슬라이드를 따라 번호 · 주소를 맞춘다(키로 넘기는 동안은 기다린다)
   let flowLock = 0;
-  const io = new IntersectionObserver(
-    (entries) => {
-      if (!flow || performance.now() < flowLock) return;
-      const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-      if (!vis) return;
-      const k = slides.indexOf(vis.target);
-      if (k >= 0 && k !== index) {
-        index = k;
-        paint();
-        hash();
-      }
-    },
-    { root: view, threshold: [0.55] }
-  );
-  slides.forEach((sl) => io.observe(sl));
+  // 세로 넘김: 지금 장 = 화면 위에서 40% 높이 선을 지나는 장(비율로 고르면 화면보다 긴 장 — 알고리즘 · 코드 — 은 끝내 55%에 닿지 못해
+  // 번호 · 주소가 앞 장에 머문다). 스크롤마다 한 번(rAF)만 잰다
+  let pickQ = 0;
+  const pick = () => {
+    pickQ = 0;
+    if (!flow || performance.now() < flowLock) return;
+    const r = view.getBoundingClientRect();
+    const line = r.top + r.height * 0.4;
+    const k = slides.findIndex((sl) => {
+      const b = sl.getBoundingClientRect();
+      return b.top <= line && b.bottom > line;
+    });
+    if (k >= 0 && k !== index) {
+      index = k;
+      paint();
+      hash();
+    }
+  };
+  on(view, 'scroll', () => pickQ || (pickQ = requestAnimationFrame(pick)), { passive: true });
+  offs.push(() => pickQ && cancelAnimationFrame(pickQ));
 
   // 전체 화면
   function toggleFull() {
@@ -658,7 +693,7 @@ export function createDeck(root, { reducedMotion = false, onExit } = {}) {
     })
   );
   on(mq, 'change', setMode);
-  on(window, 'resize', scale);
+  offs.push(onResize(scale)); // 창 크기 처리는 한 줄로(core/schedule.js)
   // 주소창에서 #5로 고치면 그 장으로(잘못된 #는 지금 장의 주소로 바로잡는다 — replaceState는 hashchange를 내지 않는다)
   on(window, 'hashchange', () => {
     go(fromHash(), { smooth: false });
@@ -673,6 +708,8 @@ export function createDeck(root, { reducedMotion = false, onExit } = {}) {
     if (e.altKey || e.ctrlKey || e.metaKey) return false;
     if (e.target.closest?.('input, textarea, select')) return false;
     const k = e.key;
+    const pre = (k === 'ArrowLeft' || k === 'ArrowRight') && e.target.closest?.('pre');
+    if (pre && pre.scrollWidth > pre.clientWidth + 2) return false;
     // 단추 · 링크에 포커스가 있으면 Space · Enter는 그 단추를 누른다(이전 단추에서 Space가 다음 장으로 가지 않게)
     if ((k === ' ' || k === 'Enter') && e.target.closest?.('button, a')) {
       typed = '';
@@ -710,12 +747,27 @@ export function createDeck(root, { reducedMotion = false, onExit } = {}) {
     return false;
   }
 
-  // 처음: 무대 맞춤 → 글꼴이 오면 넘침 재기 → 그 장으로
+  // 처음: 무대 맞춤 → 넘침 재기(글꼴이 오는 중이면 온 뒤에 한 번 더) → 그 장으로.
+  // 전환 안에서 열면(deferFit) 글꼴이 자리 잡을 때까지(최대 150ms) 기다렸다가 한 번만 잰다 — 전환이 ready를 기다린다
   root.classList.toggle('is-flow', flow);
   if (reducedMotion) root.classList.add('is-still');
   scale();
-  fit();
-  document.fonts?.ready.then(() => alive && fit());
+  let ready;
+  if (deferFit) {
+    // 덱을 넣은 일과 재는 일을 두 번에 나눈다(사이에 입력을 받을 틈) — 배치는 재기에서 한 번만
+    const yieldTask = () => globalThis.scheduler?.yield?.() ?? new Promise((r) => setTimeout(r, 0));
+    ready = yieldTask()
+      .then(() => Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 150))]))
+      .then(() => {
+        if (!alive) return;
+        fit();
+        fitAfterFonts();
+      });
+  } else {
+    fit();
+    fitAfterFonts();
+    ready = Promise.resolve();
+  }
   paint();
   if (flow && index) {
     flowLock = performance.now() + 900; // 주소의 장(#5)으로 스크롤해 들어가는 동안 첫 장이 보인다고 번호를 되돌리지 않게
@@ -732,6 +784,7 @@ export function createDeck(root, { reducedMotion = false, onExit } = {}) {
   return {
     key,
     go,
+    ready,
     get index() {
       return index;
     },
@@ -744,7 +797,6 @@ export function createDeck(root, { reducedMotion = false, onExit } = {}) {
       clearTimeout(warmT);
       clearTimeout(accT);
       clearTimeout(typedT);
-      io.disconnect();
       offs.forEach((f) => f());
       if (document.fullscreenElement) document.exitFullscreen?.();
     },

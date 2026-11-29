@@ -7,7 +7,7 @@
   "period": "",
   "category": "ai",
   "oneLiner": "물리적 특성으로 AI 생성 이미지를 판별하는 웹 탐지기",
-  "summary": "이미지의 EXIF·휘도·ELA·DCT·PRNU 등 물리적 특성을 추출해 AI 생성 확률을 계산하는 탐지 웹 서비스 Fact Maze를 제작했습니다. 외부 팩트체크 교차 검증 흐름도 설계했습니다.",
+  "summary": "딥페이크·AI 생성 이미지를 검증하는 웹 서비스 Fact Maze를 제작했습니다. EXIF·휘도·Sobel·ELA·DCT·PRNU와 GAN·확산 모델 흔적에서 9개 특성 점수를 뽑아 시그모이드로 AI 확률을 계산하고, 외부 팩트체크와 교차 검증하는 흐름을 설계했습니다.",
   "role": [],
   "team": "",
   "tools": [
@@ -36,25 +36,25 @@
    {
     "label": "PROBLEM",
     "title": "생성 이미지 판별",
-    "text": "생성형 AI로 만든 이미지를 구분하는 문제에 주목했습니다. 딥페이크·AI 생성 이미지를 즉시 검증하는 도구가 목표입니다.",
+    "text": "딥페이크·AI 생성 이미지가 늘면서 사진이 생성물인지 바로 가려낼 도구가 필요했습니다. 목표는 '딥페이크·AI 생성 이미지를 과학으로 즉시 검증'하는 서비스입니다.",
     "image": "media/projects/ai-detector/01.webp"
    },
    {
     "label": "IDEA",
     "title": "물리적 흔적 추출",
-    "text": "EXIF·휘도·Sobel·ELA·DCT·PRNU 등 생성 과정이 남기는 물리적 흔적을 단계별로 추출합니다.",
+    "text": "업로드한 이미지를 512×512로 맞춘 뒤 EXIF·휘도·Sobel 그라디언트·ELA·DCT·PRNU와 GAN 아티팩트·확산 모델 특성 등 생성 과정이 남기는 물리적 흔적을 차례로 추출합니다.",
     "image": "media/projects/ai-detector/05.webp"
    },
    {
     "label": "BUILD",
     "title": "확률로 판정",
-    "text": "9개 특성 점수를 선형 결합하고 시그모이드로 AI 확률을 구해 REAL·UNCERTAIN·AI로 판정합니다.",
+    "text": "[0, 1]로 정규화한 9개 특성 점수에 가중치(w₁~w₉)를 곱하고 bias를 더해 logit을 만든 뒤, 시그모이드로 P(AI)를 구해 LIKELY_REAL·UNCERTAIN·LIKELY_AI 3단계로 판정합니다.",
     "image": "media/projects/ai-detector/06.webp"
    },
    {
     "label": "BUILD",
     "title": "외부 교차 검증",
-    "text": "내부 분석 결과를 GDELT·Reuters API·HuggingFace 모델과 교차 검증해 보고서·검증 링크로 제공합니다.",
+    "text": "내부 분석 결과를 GDELT 뉴스 역방향 검색·Reuters API 팩트체크·HuggingFace 탐지 모델·MIT Media Lab 딥페이크 테스트와 교차 검증하고, 신뢰도를 계산해 상세 보고서와 외부 검증 링크로 돌려줍니다.",
     "image": "media/projects/ai-detector/03.webp"
    }
   ],
@@ -89,7 +89,7 @@
    },
    {
     "file": "media/projects/ai-detector/02.webp",
-    "caption": "SGDClassifier 온라인 학습 파이프라인",
+    "caption": "빅데이터 수집·자동 라벨링부터 SGDClassifier 온라인 학습까지의 학습 파이프라인",
     "kind": "diagram",
     "w": 600,
     "h": 799
@@ -155,7 +155,7 @@
   "period": "2026.06",
   "category": "ai",
   "oneLiner": "배경이 골라주는 포즈, 마네킹이 알려주는 구도",
-  "summary": "촬영 직전의 30초를 채우는 AI 포즈 추천 서비스입니다. 배경 사진 · 촬영 모드 · 인원수 · 추천 강도를 받아, 인스턴스 세그멘테이션으로 학습한 인물 배치 · 구도 패턴에서 어울리는 포즈와 구도(대칭선 · 황금분할 · 소실점 · 프레이밍)를 고르고 3D 마네킹으로 '여기에 이렇게' 미리 보여 줍니다. 인생네컷 부스(B2B)와 모바일 앱(B2C)에 같은 엔진을 씁니다. 제3회 창의적 공학혁신인재 아이디어 캠프에서 대상(원광대학교 총장상)을 받았습니다.",
+  "summary": "촬영 직전의 30초를 채우는 AI 포즈 추천 서비스입니다. 배경 사진 · 촬영 모드 · 인원수 · 추천 강도를 받아, 인스턴스 세그멘테이션으로 학습한 인물 배치 · 구도 패턴에서 어울리는 포즈와 구도(대칭선 · 황금분할 · 소실점 · 프레이밍)를 고르고 3D 마네킹으로 '여기에 이렇게' 미리 보여 줍니다. 인생네컷 부스(B2B)와 모바일 앱(B2C)에 같은 엔진을 씁니다. 5인 팀에서 소프트웨어를 맡았고, 제3회 창의적 공학혁신인재 아이디어 캠프에서 대상(원광대학교 총장상)을 받았습니다.",
   "role": [
    "소프트웨어 개발(SW 담당)"
   ],
@@ -182,7 +182,7 @@
    },
    {
     "value": "−30초",
-    "label": "첫 컷까지 시간 단축 (베타 30명)"
+    "label": "기대 효과 · 첫 컷까지 시간 (베타 30명 사전 테스트)"
    },
    {
     "value": "대상",
@@ -229,7 +229,7 @@
    {
     "label": "APP",
     "title": "라이브 카메라 가이드",
-    "text": "앱에서는 라이브뷰 위에 구도선과 인원수만큼의 마네킹을 겹치고 \"표시된 자리에 서서 V포즈를 취해 주세요\"처럼 코칭합니다.",
+    "text": "앱에서는 라이브뷰 위에 구도선과 인원수만큼의 마네킹을 겹치고 \"표시된 자리에 서서 마주보는 V포즈를 취해주세요\"처럼 코칭합니다.",
     "image": "media/projects/ai-pose-guide/02.webp"
    },
    {
@@ -241,7 +241,7 @@
    {
     "label": "BUSINESS",
     "title": "하나의 엔진, 세 채널",
-    "text": "B2C 앱 구독 · B2B 부스 SaaS · B2G 관광 라이선스로 확장합니다. 3년차 목표 ARR 120억(SOM).",
+    "text": "하나의 AI 엔진으로 B2B 부스 SaaS(월 5~10만 원)에 먼저 들어가고, B2C 앱 구독(월 4,900원)과 B2G 관광 라이선스로 넓힙니다. 3년차 목표 ARR 120억 원(SOM).",
     "image": "media/projects/ai-pose-guide/s12.webp"
    },
    {
@@ -261,7 +261,7 @@
    },
    {
     "file": "media/projects/ai-pose-guide/02.webp",
-    "caption": "앱 라이브 가이드 — \"표시된 자리에 서서 V포즈를 취해 주세요\", 2인 마네킹 오버레이",
+    "caption": "앱 라이브 가이드 — \"표시된 자리에 서서 마주보는 V포즈를 취해주세요\", 2인 마네킹 오버레이",
     "kind": "screenshot",
     "w": 607,
     "h": 1080
@@ -282,15 +282,15 @@
    },
    {
     "file": "media/projects/ai-pose-guide/05.webp",
-    "caption": "포즈 마네킹 시연 — 촬영 전, 그 자리에 미리 선 마네킹",
-    "kind": "photo",
+    "caption": "피치덱 STEP 3 예시 — 촬영 전, 그 자리에 미리 선 3D 마네킹(시연용 합성 이미지)",
+    "kind": "render",
     "w": 808,
     "h": 540
    },
    {
     "file": "media/projects/ai-pose-guide/06.webp",
-    "caption": "촬영 결과 — 마네킹이 잡아 준 자리에 선 실제 사진",
-    "kind": "photo",
+    "caption": "피치덱 STEP 4 예시 — 마네킹이 서 있던 자리에 사람이 선 완성 컷(시연용 합성 이미지)",
+    "kind": "render",
     "w": 864,
     "h": 540
    },
@@ -409,7 +409,7 @@
   "year": "2024",
   "period": "",
   "category": "mobility",
-  "oneLiner": "가상환경(AirSim · CARLA)에서 End-to-End 딥러닝으로 학습시킨 자율주행",
+  "oneLiner": "AirSim 가상 주행 환경에서 End-to-End 딥러닝으로 학습시킨 자율주행 조향",
   "summary": "AirSim 가상 주행 환경에서 딥러닝 모델을 학습시켜 조향을 다룬 개인 프로젝트입니다. 언리얼 엔진 기반 AirSim(주택가 환경 AirSimNH)을 Python API로 제어했고, 같은 언리얼 엔진 기반의 CARLA도 함께 다뤘습니다. End-to-End 학습으로 카메라 화면의 도로 곡률에 맞춰 조향하도록 하고, 전이 학습으로 가중치를 보완했습니다.",
   "role": [
    "시뮬레이터 개발"
@@ -555,12 +555,14 @@
   "year": "2024",
   "period": "",
   "category": "mobility",
-  "oneLiner": "유아용 자동차를 자율주행 플랫폼으로 개조해 경진대회에 참여",
-  "summary": "유아용 자동차를 개조해 조향·도로 주행·신호등 인식·주차 로직을 개발했습니다. 산업통상자원부 주관 자율주행 경진대회에 참여해 실제 차량에서 시스템 통합을 경험했습니다.",
+  "oneLiner": "유아용 자동차를 자율주행차로 개조해 산업부 경진대회 장려상",
+  "summary": "유아용 자동차를 카메라·초음파 센서를 단 자율주행 플랫폼으로 개조하고 조향·도로 주행·신호등 인식·주차 로직을 개발했습니다. 2024년 8월 산업통상자원부 주최 제3회 미래형자동차 자율주행 SW경진대회에서 장려상을 받았습니다.",
   "role": [],
   "team": "",
   "tools": [],
-  "awards": [],
+  "awards": [
+   "제3회 미래형자동차 자율주행 SW경진대회 · 장려상"
+  ],
   "metrics": [],
   "story": [
    {
@@ -572,7 +574,7 @@
    {
     "label": "BUILD",
     "title": "주행 로직 개발",
-    "text": "조향·도로 주행 로직과 신호등 인식, 주차 상황에 대응하는 로직을 개발했습니다.",
+    "text": "카메라와 초음파 센서를 달고, 조향·도로 주행과 신호등 인식, 주차 상황에 대응하는 로직을 개발했습니다.",
     "image": "media/projects/av-competition/04.webp"
    },
    {
@@ -583,15 +585,15 @@
    },
    {
     "label": "RESULT",
-    "title": "산업부 경진대회 참여",
-    "text": "2024년 8월 가천대에서 열린 제3회 미래형자동차 자율주행 SW경진대회에 참여했습니다.",
+    "title": "산업부 경진대회 장려상",
+    "text": "2024년 8월 16일 가천대학교 실내체육관에서 열린 제3회 미래형자동차 자율주행 SW경진대회에서 장려상을 받았습니다.",
     "image": "media/projects/av-competition/03.webp"
    }
   ],
   "images": [
    {
     "file": "media/projects/av-competition/06.webp",
-    "caption": "대회장 실내 트랙 위의 참가 차량들",
+    "caption": "신호등·횡단보도를 갖춘 대회장 실내 트랙과 참가 차량들",
     "kind": "photo",
     "w": 1600,
     "h": 901
@@ -612,7 +614,7 @@
    },
    {
     "file": "media/projects/av-competition/08.webp",
-    "caption": "테스트 트랙에서 차량을 점검하는 팀",
+    "caption": "바닥 트랙 위에서 차량 배선과 코드를 손보는 팀",
     "kind": "photo",
     "w": 1600,
     "h": 1600
@@ -626,7 +628,7 @@
    },
    {
     "file": "media/projects/av-competition/05.webp",
-    "caption": "주차 칸·횡단보도가 있는 대회 코스 전경",
+    "caption": "주차 칸·횡단보도를 갖춘 대회 코스 3면 전경",
     "kind": "photo",
     "w": 1600,
     "h": 1600
@@ -640,7 +642,7 @@
    },
    {
     "file": "media/projects/av-competition/01.webp",
-    "caption": "제3회 미래형자동차 자율주행 SW경진대회 시상식",
+    "caption": "제3회 미래형자동차 자율주행 SW경진대회 시상식과 장려상 보드",
     "kind": "photo",
     "w": 1600,
     "h": 901
@@ -667,7 +669,7 @@
   "period": "",
   "category": "product",
   "oneLiner": "쓴 한약재 백출을 발효해 식혜로 만든 데이터 기반 식품 개발",
-  "summary": "식품영양공학과 2명, 컴퓨터소프트웨어공학과 1명이 백출 식혜를 만들고 배합 조건별 당도(°Bx) 데이터를 분석해 최적 제조 조건을 찾았습니다. LINC 3.0 창의대첩 대상을 받았습니다.",
+  "summary": "쓴 한약재 백출을 발효해 설탕 없이 단맛을 낸 식혜로 만들고, 배합 조건별 당도(°Bx) 데이터를 분석해 최적 배합을 찾았습니다. 식품영양공학 2명·컴퓨터소프트웨어공학 1명의 융합팀으로 2024학년도 LINC 3.0 창의대첩 대상을 받았습니다.",
   "role": [
    "실험 데이터 구조화·전처리",
    "조건별 당도 데이터 비교·분석",
@@ -697,13 +699,13 @@
    {
     "label": "PROBLEM",
     "title": "쓴맛 한약재를 음료로",
-    "text": "쓴맛이 있는 한약재 백출에 주목했습니다. 위염 환자 증가 추이를 근거로 위장 건강을 겨냥한 식혜를 기획했습니다.",
+    "text": "쓴맛 때문에 그대로 먹기 어려운 한약재 백출에 주목했습니다. 2018–2023년 위염 환자 증가 추이를 근거로 위장 건강을 겨냥한 식혜를 기획했습니다.",
     "image": "media/projects/baekchul-sikhye/03.webp"
    },
    {
     "label": "IDEA",
     "title": "발효 백출 × 식혜",
-    "text": "한약을 발효하면 효능이 높아진다는 자료를 근거로 발효 백출을 썼고, 익산쌀을 활용한 지역 연계 아이템으로 제안했습니다.",
+    "text": "한약을 발효하면 효능이 높아진다는 자료를 근거로 발효 백출을 쓰고, 설탕 없이 자연 발효로 단맛을 냈습니다. 익산쌀을 활용한 지역 연계 아이템으로 제안했습니다.",
     "image": "media/projects/baekchul-sikhye/04.webp"
    },
    {
@@ -715,14 +717,14 @@
    {
     "label": "RESULT",
     "title": "데이터로 배합 탐색",
-    "text": "당도 데이터를 정리해 평균·표준편차와 상관관계를 비교하고 최적 배합을 탐색했습니다. 창의대첩에서 대상을 받았습니다.",
+    "text": "당도 데이터를 전처리해 조건별 평균·표준편차와 상관관계를 비교하고, 목표 품질을 가장 안정적으로 내는 배합을 찾았습니다. 창의대첩 대상(상금 70만 원)을 받았습니다.",
     "image": "media/projects/baekchul-sikhye/07.webp"
    }
   ],
   "images": [
    {
     "file": "media/projects/baekchul-sikhye/01.webp",
-    "caption": "LINC 3.0 창의대첩 행사장 앞 대상 수상 기념 사진",
+    "caption": "군산새만금컨벤션센터 LINC 3.0 창의대첩 행사장 앞 대상 수상 기념 사진",
     "kind": "photo",
     "w": 1600,
     "h": 1200
@@ -797,8 +799,8 @@
   "year": "2024",
   "period": "2024.03 – 2024.12",
   "category": "mobility",
-  "oneLiner": "기계공학과 동아리에서 BAJA·EV·Formula 차량 제작에 참여",
-  "summary": "원광대 기계공학과 자작차 동아리 '메카니즘'에서 BAJA·EV·Formula 차량의 CATIA 설계, 가공, 조립, 주행 테스트에 참여했습니다. 소프트웨어 전공자로 제작 현장을 경험했습니다.",
+  "oneLiner": "SW 전공자로 기계공학과 자작차 동아리에서 BAJA·EV·Formula 3종 설계·제작에 참여",
+  "summary": "원광대 기계공학과 자작차 동아리 '메카니즘'에서 BAJA·EV·Formula 차량의 CATIA 설계부터 가공·조립·주행 테스트까지 참여했습니다. 소프트웨어 전공자로서 차량 구조물이 설계되고 만들어지는 과정을 현장에서 익혔습니다.",
   "role": [
    "CATIA 차량 프레임·주요 부품 설계",
    "프레임·서스펜션·브래킷 가공 및 조립",
@@ -836,13 +838,13 @@
    {
     "label": "TEST",
     "title": "3종 차량, 주행까지",
-    "text": "오프로드 BAJA, 전기차 EV, 레이싱 Formula까지 목적이 다른 3종 차량 제작과 주행 테스트에 참여했습니다.",
+    "text": "험지 주행·내구성 중심의 BAJA, 동력계·배터리 시스템의 EV, 고속 주행·공기역학을 고려하는 Formula까지 목적이 다른 3종 차량의 제작과 주행 테스트에 참여했습니다.",
     "image": "media/projects/baja-ev-formula/03.webp"
    },
    {
     "label": "LEARNED",
     "title": "1mm의 무게",
-    "text": "1mm 오차가 진동·변형·파손으로 이어질 수 있다는 점과, 소통이 기술만큼 중요하다는 점을 체감했습니다.",
+    "text": "1mm 오차나 설계 단계의 작은 실수가 주행 중 진동·변형·파손으로 이어질 수 있다는 점과, 소통이 기술만큼 중요하다는 점을 체감했습니다.",
     "image": "media/projects/baja-ev-formula/01.webp"
    }
   ],
@@ -901,7 +903,7 @@
   "period": "",
   "category": "software",
   "oneLiner": "치앙마이대학교 SW 교육과 스마트 헬스케어 세미나 발표",
-  "summary": "치앙마이대학교에서 진행된 해외 SW 교육·교류 활동입니다. 스마트 헬스케어 분야 세미나를 발표하고 현지 참여자와 기술 주제를 나눴습니다.",
+  "summary": "치앙마이대학교 해외 SW 교육·교류 프로그램에 참여해 스마트 헬스케어 분야 세미나를 발표하고, 현지 참여자와 워크숍으로 기술 주제를 나눴습니다.",
   "role": [
    "스마트 헬스케어 세미나 발표"
   ],
@@ -911,22 +913,22 @@
   "metrics": [],
   "story": [
    {
-    "label": "BUILD",
+    "label": "FIELD",
     "title": "현지 SW 교육",
-    "text": "치앙마이대학교 SW 교육 현장에서 현지 참여자와 기술 주제를 나눴습니다.",
+    "text": "치앙마이대학교 SW 교육 프로그램에서 현지 참여자들과 포스트잇 보드 워크숍을 함께하며 기술 주제를 나눴습니다.",
     "image": "media/projects/chiangmai-seminar/01.webp"
    },
    {
     "label": "IDEA",
     "title": "헬스케어 앱 콘셉트",
-    "text": "프로필·증상 기록·AI 상담 화면으로 구성된 스마트 헬스케어 앱 콘셉트입니다.",
+    "text": "현장 기록에는 시작·로그인·회원가입부터 프로필, 증상 기록(Past Symptom), AI 상담(Consult With AI)까지 6개 화면의 스마트 헬스케어 앱 콘셉트가 함께 남아 있습니다.",
     "image": "media/projects/chiangmai-seminar/02.webp"
    },
    {
     "label": "RESULT",
     "title": "세미나 발표",
-    "text": "스마트 헬스케어 분야를 주제로 세미나 발표를 진행했습니다.",
-    "image": "media/projects/chiangmai-seminar/03.webp"
+    "text": "치앙마이대학교에서 스마트 헬스케어 분야를 주제로 세미나를 발표했습니다.",
+    "image": ""
    },
    {
     "label": "LEARNED",
@@ -979,7 +981,7 @@
   "period": "",
   "category": "software",
   "oneLiner": "기후기술 데이터를 한 화면에서 탐색하는 Streamlit 대시보드",
-  "summary": "‘한눈에 보는 기후기술’ 데이터를 Python과 Streamlit으로 재구현한 인터랙티브 분석 대시보드입니다. CTIS·KOSIS 데이터로 기술 분류·기관·특허·수명주기·해외진출을 분석합니다.",
+  "summary": "‘한눈에 보는 기후기술’ 데이터를 Python과 Streamlit으로 재구현한 인터랙티브 분석 대시보드입니다. 스마트팜 영농 기후기술을 주제로 CTIS·KOSIS 데이터를 수집·전처리해 기술 분류·기관·특허·수명주기·해외진출을 분석하고, JST Do-Dream 챌린지 해커톤에서 최우수상을 받았습니다.",
   "role": [],
   "team": "",
   "tools": [
@@ -1016,13 +1018,13 @@
    {
     "label": "IDEA",
     "title": "웹 대시보드로 재구현",
-    "text": "‘한눈에 보는 기후기술’ 데이터를 Python·Streamlit 기반 인터랙티브 분석 대시보드로 다시 만들었습니다.",
+    "text": "경험에 기대던 영농 현장이 변화하는 기후와 새 농업 기술 동향을 데이터로 빠르게 파악하도록, ‘한눈에 보는 기후기술’ 데이터를 웹 대시보드로 다시 만들었습니다.",
     "image": "media/projects/climate-dashboard/02.webp"
    },
    {
     "label": "BUILD",
     "title": "수집부터 시각화까지",
-    "text": "CTIS·KOSIS 데이터를 크롤링·전처리(ETL)하고 Plotly 차트와 분야·연도·기관 필터로 구성했습니다.",
+    "text": "CTIS·KOSIS 데이터를 크롤링해 ETL로 전처리하고, st.cache_data 캐싱 위에 Plotly 차트와 분야·연도·기관 필터로 화면을 구성했습니다.",
     "image": "media/projects/climate-dashboard/03.webp"
    },
    {
@@ -1034,28 +1036,28 @@
    {
     "label": "RESULT",
     "title": "Do-Dream 해커톤 최우수상",
-    "text": "기후기술 데이터 시각화 웹으로 JST Do-Dream 챌린지 해커톤에서 최우수상을 받았습니다.",
+    "text": "2025년 7월 JST 공유대학 두드림(Do-Dream) 챌린지 해커톤에서 협업 능력과 데이터 활용 역량을 인정받아 최우수상(JST 공유대학장)을 받았습니다.",
     "image": ""
    }
   ],
   "images": [
    {
     "file": "media/projects/climate-dashboard/02.webp",
-    "caption": "기관 현황 화면 — 매출액·종사자 수 상관분석",
+    "caption": "기관 현황 — 매출액과 종사자 수(상관계수 0.895)·연구개발비(0.232) 상관분석, 연도·기관 규모·분야 필터",
     "kind": "screenshot",
     "w": 1600,
     "h": 754
    },
    {
     "file": "media/projects/climate-dashboard/03.webp",
-    "caption": "2021년 특허 현황 요약과 기술별 특허 등록 건수",
+    "caption": "2021년 특허 현황 — 총 6,852건·최다 전기차, 상위 15개 기술별 등록 건수와 분야별 비율",
     "kind": "screenshot",
     "w": 1110,
     "h": 1068
    },
    {
     "file": "media/projects/climate-dashboard/01.webp",
-    "caption": "기후기술 해외진출 Sankey 흐름도와 Top 7",
+    "caption": "해외진출 — 한국에서 감축·적응·융복합 분야를 거쳐 중국·중동·북미·일본·동남아시아·유럽으로 가는 Sankey 흐름도와 Top 7",
     "kind": "screenshot",
     "w": 1144,
     "h": 1206
@@ -1082,7 +1084,7 @@
   "period": "",
   "category": "product",
   "oneLiner": "강릉에서 수거한 커피박으로 만든 업사이클 상자",
-  "summary": "강릉 지역의 커피박 문제에서 출발해, 수거한 커피박을 소재로 상자를 제작하고 폐자원의 재사용 가능성을 탐색한 업사이클 프로젝트입니다.",
+  "summary": "강릉 커피축제의 커피박 문제에서 출발해 수거한 커피박으로 상자를 만들고, 금형 시제품과 교내 카페 무상 수거 체계까지 넓힌 업사이클 프로젝트입니다. 강릉·전주·호남제주 대회에서 연이어 수상했습니다.",
   "role": [],
   "team": "Re:ocean(강릉 캠프) · de:caffeine(전주 대회) · 프론티어(호남·제주 대회)",
   "tools": [],
@@ -1105,25 +1107,25 @@
    {
     "label": "PROBLEM",
     "title": "강릉의 커피박 문제",
-    "text": "커피 추출 후 남는 커피박은 활용 경로가 없으면 폐기됩니다. 강릉 커피축제의 커피박 문제를 현장 조사로 검증했습니다.",
+    "text": "커피 원두는 사용 후 약 99.7%가 커피박으로 남고 대부분 일반 쓰레기로 버려집니다. 강릉 커피축제의 커피박 문제를 커피숍 현장 탐방과 데이터로 검증했습니다.",
     "image": "media/projects/coffee-box/05.webp"
    },
    {
     "label": "BUILD",
     "title": "커피박으로 만든 상자",
-    "text": "강릉에서 수거한 커피박을 소재로 상자를 구상하고, 제품 형태로 구현하며 제작 과정을 기록했습니다.",
+    "text": "강릉에서 수거한 커피박을 소재로 6칸 상자와 원형 컵을 만들고, 제작 과정을 기록했습니다.",
     "image": "media/projects/coffee-box/03.webp"
    },
    {
     "label": "RESULT",
     "title": "강릉 캠프 대상",
-    "text": "근거기반 지역문제 해결 캠프 in 강릉에서 대상(강릉시장 표창)을 받았습니다.",
+    "text": "2025년 8월 근거기반 지역문제 해결 캠프 in 강릉에서 대상(강릉시장 표창, 상금 50만 원)을 받았습니다.",
     "image": "media/projects/coffee-box/01.webp"
    },
    {
     "label": "RESULT",
-    "title": "금형 기반 시제품으로",
-    "text": "전주 청년 창업경진대회에서 커피박 친환경 패키징을 금형 기반 시제품까지 연결해 최우수상을 받았습니다.",
+    "title": "금형 시제품과 수거 체계",
+    "text": "전주 청년 창업경진대회에서 금형 방식 시제품으로 최우수상을, 호남·제주권 대학 연합 창업경진대회에서 교내 카페 무상 수거 체계로 장려상을 받았습니다.",
     "image": "media/projects/coffee-box/04.webp"
    }
   ],
@@ -1158,7 +1160,7 @@
    },
    {
     "file": "media/projects/coffee-box/04.webp",
-    "caption": "전주청년창업경진대회 전북지방중소벤처기업청장상 수상",
+    "caption": "2025 전주 청년 창업경진대회 전북지방중소벤처기업청장상 수상",
     "kind": "photo",
     "w": 1600,
     "h": 901
@@ -1188,8 +1190,8 @@
   "year": "2023",
   "period": "",
   "category": "mobility",
-  "oneLiner": "2023 인천 드론축구 대회 참여와 동아리 연습 활동",
-  "summary": "드론축구 대회 참여와 동아리 연습으로 기체 조작, 경기 중 팀 역할 조율, 사전 점검과 안전 운용을 경험한 활동입니다.",
+  "oneLiner": "2023 인천 드론축구 대회 출전과 동아리 연습 경기에서 기체 조종",
+  "summary": "2023년 인천 드론축구 대회와 동아리 연습 경기에서 기체 조종을 맡아, 경기 전 점검·안전 운용과 팀 내 역할 조율을 익혔습니다.",
   "role": [
    "기체 조종"
   ],
@@ -1227,7 +1229,7 @@
    },
    {
     "file": "media/projects/drone-soccer/01.webp",
-    "caption": "야간 운동장에서 드론볼 기체를 점검하는 모습",
+    "caption": "야간 운동장에서 구형 보호 프레임의 드론볼 기체를 점검하는 모습",
     "kind": "photo",
     "w": 899,
     "h": 1600
@@ -1258,8 +1260,8 @@
   "year": "2024–2025",
   "period": "",
   "category": "mobility",
-  "oneLiner": "실측 전기차를 모델링해 만든 심부전 환자 이송용 의료차량 개선안",
-  "summary": "실측 EV 차량을 모델링하고, 심부전 환자의 이송과 응급 대응을 고려한 이동형 의료 차량 개선안을 제안했습니다. 임상 적용 전 제안 단계입니다.",
+  "oneLiner": "실측 전기차를 3D 모델링해 설계한 이동형 의료차량 제안(우수상 2회)",
+  "summary": "실측 EV 내부를 3D로 모델링해 침상·장비 배치를 검토하고, 전력 소모량·배터리 용량·이동 거리를 계산해 의료기관 접근이 어려운 환자를 위한 이동형 의료차량을 제안했습니다. 2024년 아이디어 경진대회와 2025년 해커톤에서 각각 우수상을 받았으며, 임상 적용 전의 제안 단계입니다.",
   "role": [],
   "team": "",
   "tools": [
@@ -1274,33 +1276,33 @@
    {
     "label": "PROBLEM",
     "title": "심부전 환자 이송",
-    "text": "심부전 환자 이송에는 환자 상태를 고려한 공간 구성과 응급 대응이 중요합니다.",
+    "text": "지방에는 고등급 의료기관이 부족해 투석 치료를 받기 어려운 환자가 있고, 심부전 환자 이송에는 환자 상태를 고려한 공간 구성과 응급 대응이 필요합니다.",
     "image": "media/projects/ev-medical/02.webp"
    },
    {
     "label": "BUILD",
     "title": "실측 EV 모델링",
-    "text": "실측 전기차를 모델링해 차량 구조와 내부 공간을 검토했습니다.",
+    "text": "실측 전기차를 Fusion 360으로 모델링해 침상·장비 배치와 내부 공간을 검토하고, 전력 소모량·배터리 용량·이동 거리를 계산해 도입 가능성을 따졌습니다.",
     "image": "media/projects/ev-medical/01.webp"
    },
    {
     "label": "RESULT",
     "title": "이동형 의료차량 개선안",
-    "text": "환자 이동·응급 대응 중심의 개선 방향을 제안했습니다. 임상 적용·성능 검증 전 단계입니다.",
+    "text": "2024년 아이디어 경진대회에 이어 2025년에는 기계공학과와 협업해 차량 구조·구동 메커니즘을 설계하고 심부전 환자 이송·응급 치료용 차량 시스템을 제안해, 두 대회에서 모두 우수상을 받았습니다. 임상 적용·성능 검증 전의 제안 단계입니다.",
     "image": ""
    }
   ],
   "images": [
    {
     "file": "media/projects/ev-medical/01.webp",
-    "caption": "침상·장비를 배치한 의료 EV 내부 CAD 모델",
+    "caption": "Fusion 360에서 침상·장비를 배치한 의료 EV 내부 모델",
     "kind": "screenshot",
     "w": 1440,
     "h": 738
    },
    {
     "file": "media/projects/ev-medical/02.webp",
-    "caption": "다른 각도에서 본 후면 개방부와 실내 배치",
+    "caption": "시점을 돌려 본 후면 개방부와 실내 배치",
     "kind": "screenshot",
     "w": 1600,
     "h": 738
@@ -1327,7 +1329,7 @@
   "period": "",
   "category": "ai",
   "oneLiner": "일상 기록·대화·증거를 시간순 사실관계로 정리하는 LLM 웹앱",
-  "summary": "평소에는 다이어리처럼 기록하고, 문제가 생기면 관련 대화와 증거를 모아 시간순으로 정리하는 모바일 우선 웹앱입니다. AI는 판단하지 않고 사용자가 제공한 사실만 구조화합니다.",
+  "summary": "평소에는 다이어리처럼 기록하고, 문제가 생기면 관련 대화와 증거를 모아 시간순으로 정리하는 모바일 우선 웹앱입니다. AI는 판단하지 않고 사용자가 제공한 사실만 구조화하며, 같은 원칙을 이후 리걸 AI 플랫폼과 학교폭력 증거 전처리 AI에서도 지켰습니다.",
   "role": [],
   "team": "",
   "tools": [
@@ -1352,26 +1354,26 @@
    {
     "label": "IDEA",
     "title": "AI는 판단하지 않는다",
-    "text": "AI는 법적 판단 없이 사용자가 준 사실만 구조화합니다. 증거 원문은 AI에 보내지 않고 파일명·설명·해시로 관리합니다.",
+    "text": "AI는 법적 판단 없이 사용자가 준 사실만 구조화합니다. 증거 원문은 AI에 보내지 않고 파일명·설명·SHA-256 해시로 관리합니다.",
     "image": "media/projects/factline/02.webp"
    },
    {
     "label": "BUILD",
     "title": "다이어리와 대화 연동",
-    "text": "라이프 다이어리에 일상을 남기고, 카카오톡 내보내기 텍스트를 날짜·참여자·방향별로 파싱해 가져옵니다.",
+    "text": "라이프 다이어리에 일상을 남기고, 카카오톡 내보내기 텍스트를 날짜·참여자·보낸/받은 방향별로 파싱해 가져옵니다. Gmail·Outlook·SMS·인스타그램은 동의 기반 커넥터 구조로 설계했습니다.",
     "image": "media/projects/factline/04.webp"
    },
    {
     "label": "RESULT",
     "title": "질문으로 채우는 기록",
-    "text": "자료를 골라 셀프 기록을 쓰면 AI가 부족한 정보를 하나씩 묻고, 진술서 초안과 상담 준비 보고서를 만듭니다.",
+    "text": "자료를 골라 셀프 기록을 쓰면 AI가 부족한 정보를 하나씩 묻고, 육하원칙 누락·위험 표현·모순을 점검해 진술서 초안과 상담 준비 보고서를 만듭니다.",
     "image": "media/projects/factline/05.webp"
    }
   ],
   "images": [
    {
     "file": "media/projects/factline/01.webp",
-    "caption": "FACTLINE 진입 화면 — 서비스 소개와 로그인",
+    "caption": "진입 화면 — ‘AI does not judge. AI organizes facts.’",
     "kind": "screenshot",
     "w": 1243,
     "h": 1005
@@ -1392,14 +1394,14 @@
    },
    {
     "file": "media/projects/factline/04.webp",
-    "caption": "기억 연동 — 카카오톡·메일·문자 가져오기 화면",
+    "caption": "기억 연동 — 카카오톡 내보내기 파싱(날짜·발신자·방향·원문·SHA-256)과 동의 기반 채널",
     "kind": "screenshot",
     "w": 711,
     "h": 1600
    },
    {
     "file": "media/projects/factline/05.webp",
-    "caption": "셀프 기록과 자료 보드 — AI 연관성순 정렬",
+    "caption": "셀프 기록 — 원문은 보존하고 시간·장소·관련자·증거를 행위 단위로 분리, 자료 보드는 AI 연관성순·날짜순",
     "kind": "screenshot",
     "w": 1243,
     "h": 1104
@@ -1418,11 +1420,11 @@
   "id": "farm-app",
   "title": "농림축산식품 공공데이터 앱",
   "titleEn": "Farm Calendar Public-Data App",
-  "year": "2024",
-  "period": "",
+  "year": "2025",
+  "period": "2025.05 – 2025.07",
   "category": "software",
   "oneLiner": "초보 농민을 위한 AI 재배력 캘린더 안드로이드 앱",
-  "summary": "농림축산식품 공공데이터를 활용해 초보 농민을 위한 재배 일정 캘린더와 작물 성장률 예측 기능을 담은 안드로이드 앱을 개발했습니다. 재배력은 RandomForest 알고리즘으로 생성합니다.",
+  "summary": "농림축산식품 공공데이터로 초보 농민을 위한 AI 재배력 캘린더 안드로이드 앱을 만들었습니다. 작물·지역·시작일을 넣으면 RandomForest가 맞춤 재배 일정을 만들어 캘린더에 넣고, 수확량 예측값은 실제 수확량과 비교했습니다.",
   "role": [],
   "team": "권용현, 강세창, 손석민",
   "tools": [
@@ -1440,19 +1442,19 @@
    {
     "label": "PROBLEM",
     "title": "청년 농업 진입 장벽",
-    "text": "청년농이 왜 농업 진입을 어려워하는지 검색만으로는 알기 어려워, 익산·고창·논산 농가와 청년농을 직접 인터뷰했습니다.",
+    "text": "농가는 2000년 약 138만 호에서 2020년 약 103만 호로 줄었고, 40세 미만 청년 농가는 1.2%에 그칩니다. 그 이유는 검색만으로 찾기 어려워 익산·고창·논산 농가와 청년농을 직접 찾아가 인터뷰했습니다.",
     "image": "media/projects/farm-app/02.webp"
    },
    {
     "label": "BUILD",
     "title": "AI 재배력 생성",
-    "text": "RandomForest로 작물·지역·시작일 기반 재배 일정을 만들고 안드로이드 캘린더에 연동했습니다.",
+    "text": "작물·지역·시작일을 넣으면 RandomForest가 맞춤 재배 일정을 만들고, 안드로이드 캘린더에 밑거름·제초제 살포 같은 작업이 날짜별로 들어갑니다.",
     "image": "media/projects/farm-app/01.webp"
    },
    {
     "label": "TEST",
     "title": "수확량 예측 비교",
-    "text": "샘플별 실제 수확량과 예측값, 그 차이를 그래프로 비교했습니다.",
+    "text": "샘플 50개로 실제 수확량과 예측값을 겹쳐 보고, 샘플 860개 전체의 예측 차이를 그래프로 확인했습니다.",
     "image": "media/projects/farm-app/03.webp"
    }
   ],
@@ -1466,7 +1468,7 @@
    },
    {
     "file": "media/projects/farm-app/02.webp",
-    "caption": "농업인구 감소와 청년농 비중을 다룬 문제 인식 자료",
+    "caption": "문제 인식: 농가 수 감소·경영주 고령화·청년 농가 1.2%",
     "kind": "document",
     "w": 1600,
     "h": 867
@@ -1507,7 +1509,7 @@
   "period": "2023.04 – 2023.10",
   "category": "ai",
   "oneLiner": "사투리까지 자연스러운 한국어 음성을 목표로 한 GAN 기반 TTS 연구",
-  "summary": "인공지능학과 연구실 학부연구생으로 참여해 사투리를 포함한 자연스러운 한국어 음성을 목표로 GAN 기반 TTS를 연구했습니다. 개발 환경 구축, wav 데이터 제작, 오류 해결 지원을 맡았습니다.",
+  "summary": "인공지능학과 연구실에 학부연구생으로 합류해, 사투리까지 자연스러운 한국어 음성을 목표로 한 GAN 기반 TTS 연구에 참여했습니다. WSL Ubuntu·CUDA 12.0 학습 환경 구축과 wav 데이터 제작을 맡고, 단어·음소 정렬(TextGrid) 과정에서 난 MeCab 오류의 해결 방법을 찾았습니다.",
   "role": [
    "학부연구생",
    "개발 환경 구축",
@@ -1532,26 +1534,26 @@
    {
     "label": "PROBLEM",
     "title": "실감 나는 한국어 음성",
-    "text": "사람처럼 자연스러운 발음과 감정, 사투리까지 담은 한국어 음성을 GAN-TTS으로 재현하는 것이 목표였습니다.",
-    "image": "media/projects/gan-tts/01.webp"
+    "text": "사람처럼 자연스러운 발음과 감정, 사투리까지 담은 한국어 음성을 GAN-TTS로 재현하는 것이 목표였습니다.",
+    "image": ""
    },
    {
     "label": "BUILD",
     "title": "낯선 환경부터 구축",
-    "text": "카카오 공공 GPU 접속 테스트 후 WSL Ubuntu, CUDA 12.0, Anaconda, TensorFlowTTS 환경을 세팅했습니다.",
+    "text": "카카오 공공 GPU 접속을 시험한 뒤, 처음 접한 Linux에서 WSL Ubuntu·CUDA 12.0·Anaconda·PyTorch·TensorFlowTTS 학습 환경을 차례로 갖췄습니다.",
     "image": ""
    },
    {
     "label": "TEST",
     "title": "MeCab 오류 해결",
-    "text": "목소리 학습 중 KoNLPy가 MeCab을 찾지 못하는 오류가 나, 자료 조사로 해결 방법을 찾았습니다.",
+    "text": "목소리 학습 중 MFARunner가 KoNLPy의 MeCab을 찾지 못해 'Install MeCab' 오류가 났고, 자료 조사로 해결 방법을 찾았습니다.",
     "image": ""
    },
    {
     "label": "RESULT",
     "title": "단어·음소 정렬 확인",
-    "text": "문장을 단어와 자모 단위 음소로 나눈 TextGrid 정렬 결과를 저장하고 확인했습니다.",
-    "image": ""
+    "text": "약 7.15초 문장 ‘동화 어린 왕자에서 여우가 했던 말이에요’를 단어 티어와 자모 음소 티어로 나눈 TextGrid 정렬 결과를 저장했습니다.",
+    "image": "media/projects/gan-tts/01.webp"
    }
   ],
   "images": [
@@ -1584,7 +1586,7 @@
   "period": "",
   "category": "product",
   "oneLiner": "산업단지 폐플라스틱을 필라멘트로 가공한 기빙플러스 입점 굿즈",
-  "summary": "전북 산업단지 폐플라스틱을 분쇄·건조하고 PLA 펠릿과 혼합해 필라멘트로 가공했습니다. 이를 업사이클 굿즈로 만들어 기빙플러스 입점까지 연결했습니다.",
+  "summary": "전북 자동차 공장·산업단지에서 버려지는 불량 부품 폐플라스틱을 분쇄·건조하고 PLA 펠릿과 섞어 3D 프린터용 필라멘트로 가공했습니다. 이 소재로 만든 클리커 굿즈를 기빙플러스 입점까지 연결했고, 제2회 전북권 지역문제 해결 아이디어 경진대회 대상을 받았습니다.",
   "role": [
    "클리커 CAD 도면 작성"
   ],
@@ -1602,26 +1604,26 @@
    {
     "label": "IDEA",
     "title": "폐플라스틱 클리커",
-    "text": "전북 지역 폐플라스틱으로 만드는 클리커를 구상하고, 1차 빙하·펭귄 디자인을 기빙플러스 굿즈로 개편했습니다.",
+    "text": "전북 지역 폐플라스틱으로 만드는 클리커를 구상하고, 1차 빙하·펭귄 디자인을 3040세대가 만져도 이질감이 적은 기빙플러스 굿즈 디자인으로 개편했습니다.",
     "image": "media/projects/givingplus-filament/06.webp"
    },
    {
     "label": "BUILD",
     "title": "소재 가공과 도면",
-    "text": "폐플라스틱을 분쇄·건조해 PLA 펠릿과 혼합하고 필라멘트로 가공했습니다. 클리커 도면도 작성했습니다.",
+    "text": "폐플라스틱을 분쇄·건조해 PLA 펠릿과 혼합하고 3D 프린터용 필라멘트로 가공하는 공정을 설계했습니다. 클리커 3D 모델과 2D 도면 2매는 직접 작성했습니다.",
     "image": "media/projects/givingplus-filament/07.webp"
    },
    {
     "label": "RESULT",
     "title": "대상 수상과 입점",
-    "text": "제2회 전북권 지역문제 해결 아이디어 경진대회 대상을 받았고, 굿즈는 기빙플러스 입점까지 연결했습니다.",
+    "text": "제2회 전북권 지역문제 해결 아이디어 경진대회에서 전북특별자치도지사상·기빙플러스 상장으로 대상을 받았고, 굿즈는 기빙플러스 입점까지 연결했습니다.",
     "image": "media/projects/givingplus-filament/03.webp"
    }
   ],
   "images": [
    {
     "file": "media/projects/givingplus-filament/02.webp",
-    "caption": "지역문제 해결 아이디어 경진대회 대상 수상 팀",
+    "caption": "제2회 전북권 지역문제해결 아이디어 경진대회 대상 수상 팀 (2025.12.2)",
     "kind": "photo",
     "w": 900,
     "h": 675
@@ -1683,7 +1685,7 @@
   "period": "",
   "category": "product",
   "oneLiner": "성장에 맞춰 발 지지 높이를 조절하는 아동용 발 받침대",
-  "summary": "책상·의자 높이가 체형과 맞지 않는 성장기 아동을 위해 높이 조절형 발 받침대 Smar.F를 기획했습니다. 하중 데이터 측정, 외형 제작, 회로 구성을 진행했고 캠프에서 우수상을 받았습니다.",
+  "summary": "책상·의자 높이가 체형과 맞지 않는 성장기 아동을 위해 높이 조절형 발 받침대 Smar.F를 기획했습니다. 실제 누르는 힘으로 특정 각도의 하중을 측정해 구조를 정하고, 레이저 커터 외관과 3D 프린터·회로로 시제품을 만들어 4개 대학 연합팀으로 우수상을 받았습니다.",
   "role": [],
   "team": "SMARF 팀 (5조 '자세를 부탁해') · 은아영, 임다현, 권용현, 안도현, 권성주",
   "tools": [],
@@ -1695,7 +1697,7 @@
    {
     "label": "PROBLEM",
     "title": "의자에 앉아 보내는 시간",
-    "text": "학생들은 공부와 여가 대부분을 의자에 앉아 보냅니다. 책상·의자 높이가 체형과 맞지 않으면 발이 바닥에 안정적으로 닿지 않을 수 있습니다.",
+    "text": "학생은 공부뿐 아니라 여가 대부분을 의자에 앉아 보내며, 앉아서 보내는 시간이 평균 164분입니다. 책상·의자 높이가 체형과 맞지 않으면 발이 바닥에 안정적으로 닿지 않습니다.",
     "image": "media/projects/growth-footrest/03.webp"
    },
    {
@@ -1707,7 +1709,7 @@
    {
     "label": "RESULT",
     "title": "하중 측정과 시제품 제작",
-    "text": "하중 데이터를 측정하고 외형 제작과 회로 구성을 완료했습니다. 2024 호남제주권 제품 제작 역량강화 캠프에서 우수상을 받았습니다.",
+    "text": "실제 누르는 힘을 기준으로 특정 각도의 하중을 측정하고, 레이저 커터 외관과 3D 프린터·회로로 시제품을 만들었습니다. 2024 호남제주권 제품 제작 역량강화 캠프에서 우수상을 받았습니다.",
     "image": ""
    }
   ],
@@ -1744,7 +1746,7 @@
   "period": "",
   "category": "iot",
   "oneLiner": "벽지와 문 자체를 배터리 팩으로 설계하는 한옥형 ESS 아이디어",
-  "summary": "전주 한옥 태양광 설비의 잉여 에너지가 ESS 외관·크기 제약으로 저장되지 못하고 버려지는 문제에 주목했습니다. 한옥 구조에 맞춰 벽지와 문을 배터리 팩으로 설계하는 방안을 제안했습니다.",
+  "summary": "전주 한옥에 설치된 태양광 설비의 잉여 에너지가 ESS의 외관·크기 제약 때문에 저장되지 못하고 버려지는 문제에 주목했습니다. 한옥의 전통 구조에 맞춰 벽지와 문 자체를 배터리 팩으로 설계해 공간 제약 없이 에너지를 저장하는 방안을 제안했고, Energy Up! 아이디어 경진대회에서 우수상을 받았습니다.",
   "role": [
    "아이디어 기획"
   ],
@@ -1768,12 +1770,12 @@
    {
     "label": "RESULT",
     "title": "Energy Up! 우수상",
-    "text": "2025년 7월 18일 Energy Up! 아이디어 경진대회에서 우수상을 받았습니다."
+    "text": "2025년 7월 18일, Energy Up!(청정에너지) 하계오픈캠퍼스 에너지신산업 인력양성 프로그램의 아이디어 경진대회에서 우수상을 받았습니다."
    },
    {
     "label": "LEARNED",
     "title": "소재·적용성의 한계",
-    "text": "소재 내구성과 실제 적용 가능성에서 한계를 확인했고, 정량 성능 지표는 도출하지 못했습니다. 보완 후 재도전할 계획입니다."
+    "text": "소재 내구성과 실제 적용 가능성이라는 과제를 확인했습니다. 정량 성능 지표를 갖추는 기술적 보완을 거쳐 다시 도전할 계획입니다."
    }
   ],
   "images": [],
@@ -1794,7 +1796,7 @@
   "period": "2026.06 – 2026.07",
   "category": "ai",
   "oneLiner": "피해 사실을 시간순으로 정리하고 빠진 정보를 짚는 LLM 보조 시스템",
-  "summary": "학교폭력 피해 학생이 상담 전에 증거와 진술을 정리하도록 돕는 LLM 기반 시스템입니다. 진술에서 뽑은 시간·인물·장소·행위를 3차원 배열에 담고 포인터 구조로 이어 사건 관계도와 타임라인을 만들며, AI는 사건 내용을 새로 쓰지 않고 저장된 항목 간 연결만 판단하도록 역할을 한정해 할루시네이션을 막고, 누락 정보를 탐지하도록 설계했습니다.",
+  "summary": "학교폭력 피해 학생이 상담 전에 증거와 진술을 정리하도록 돕는 LLM 기반 시스템으로, 리걸 AI 플랫폼(2026.05 장려상) 기획을 학생용으로 발전시켰습니다. 진술을 LLM 라벨링으로 나눠 인물·사건·시간 축의 3차원 배열에 담고, 포인터가 꺼낸 데이터로만 사건 관계도와 타임라인을 만듭니다. AI는 저장된 항목 간 연결만 판단하도록 역할을 한정해 할루시네이션을 막는 구조로 설계했고, 빠진 정보는 질문으로 짚습니다.",
   "role": [],
   "team": "Palette · 권용현, 김나현, 유현경, 한서윤",
   "tools": [
@@ -1822,45 +1824,45 @@
    {
     "label": "PROBLEM",
     "title": "피해는 늘고, 정리는 개인 몫",
-    "text": "학교폭력 피해응답률은 5년 연속 올랐지만, 상담 전 증거 수집·진술 정리·사건 순서 구성은 여전히 피해 학생 개인의 부담입니다.",
+    "text": "학교폭력 피해응답률은 2.5%로 5년 연속 올랐지만, 상담 전 증거 수집·진술 정리·사건 순서 구성은 여전히 피해 학생 개인의 부담입니다.",
     "image": "media/projects/huss-evidence-ai/03.webp"
    },
    {
     "label": "IDEA",
     "title": "지원에 닿기 전 단계",
-    "text": "지원 제도는 확대되고 있지만, 그 지원에 닿기 전 피해 사실을 정리하는 과정을 돕는 것을 핵심 문제로 정했습니다.",
+    "text": "지원 제도는 확대되고 있지만, 그 지원에 닿기 전 피해 사실을 정리하는 과정을 돕는 것을 핵심 문제로 정했습니다. 앞선 리걸 AI 기획을 학생용으로 발전시키는 데서 출발했습니다.",
     "image": "media/projects/huss-evidence-ai/04.webp"
    },
    {
     "label": "BUILD",
     "title": "만들지 않고 정리",
-    "text": "판례·진술서로 문장 구조를 분석하고, 입력에서 시간·인물·장소·행위를 추출해 3차원 배열에 저장한 뒤 포인터로 사건·증거를 이어 관계도와 타임라인을 만들고 누락 정보를 묻습니다."
+    "text": "판례·진술서로 사건 문장의 구조를 분석하고, 입력을 LLM 라벨링으로 나눠 인물·사건·시간 축의 3차원 배열에 저장합니다. 포인터가 배열에서 꺼낸 데이터만으로 관계도와 타임라인을 잇고, 빈 칸은 질문으로 되묻습니다."
    },
    {
     "label": "RESULT",
     "title": "정리 속도 33.7% 향상",
-    "text": "50회 테스트에서 수작업 대비 작성·정리 속도가 33.7% 빨라졌고, HUSS AI 경진대회 우수상을 받았습니다.",
+    "text": "50회 테스트에서 수작업 대비 작성·정리 속도가 33.7% 빨라졌고, HUSS AI 경진대회 우수상(한국연구재단 이사장상 · 전국 2위)을 받았습니다.",
     "image": "media/projects/huss-evidence-ai/01.webp"
    }
   ],
   "images": [
    {
     "file": "media/projects/huss-evidence-ai/01.webp",
-    "caption": "HUSS 융합캠프 AI 경진대회 우수상 시상",
+    "caption": "2026 HUSS 융합캠프 AI 경진대회 우수상(한국연구재단 이사장상) 시상 · 팀 Palette",
     "kind": "photo",
     "w": 1600,
     "h": 890
    },
    {
     "file": "media/projects/huss-evidence-ai/03.webp",
-    "caption": "문제 정의 슬라이드 · 학교폭력 피해응답률 추이",
+    "caption": "문제 정의 — 학교폭력 피해응답률 2.5%, 5년 연속 상승(교육부 실태조사 2020–2025)",
     "kind": "document",
     "w": 1600,
     "h": 805
    },
    {
     "file": "media/projects/huss-evidence-ai/04.webp",
-    "caption": "문제 정의 슬라이드 · 정부의 학교폭력 대응",
+    "caption": "문제 정의 — 정부 대응 확대: 학교폭력제로센터 176개+ · 전담 조사관 2,248명",
     "kind": "document",
     "w": 1543,
     "h": 873
@@ -1912,7 +1914,7 @@
   "metrics": [
    {
     "value": "97.3%",
-    "label": "이상 판별 정확도 (모의 데이터)"
+    "label": "검증 정확도 · 6 epoch 평균 (마네킹 · 가상환경 데이터)"
    },
    {
     "value": "5초",
@@ -2171,7 +2173,7 @@
   "period": "",
   "category": "software",
   "oneLiner": "소켓 통신과 SQLite로 만든 Java 수강신청 프로그램",
-  "summary": "객체지향 설계와 소켓 통신으로 수강신청 과정을 구현한 Java 프로젝트입니다. 중복 신청과 시간표 충돌을 막고, 평균 성적에 따라 신청 학점 상한을 18·21학점으로 나눕니다.",
+  "summary": "객체지향 설계와 소켓 통신으로 수강신청 과정을 구현한 1인 Java 프로젝트입니다. Swing 화면과 SQLite DB 위에서 중복 신청과 시간표 충돌을 막고, 평균 성적 4.0을 기준으로 신청 학점 상한을 21·18학점으로 나눕니다.",
   "role": [],
   "team": "",
   "tools": [
@@ -2199,13 +2201,13 @@
    {
     "label": "BUILD",
     "title": "Service·View 분리",
-    "text": "Model·Service·View로 클래스를 나누고, 소켓 서버와 스레드로 여러 사용자의 동시 접근을 제어했습니다.",
+    "text": "model·view·service·server·util 패키지로 클래스를 나누고, EnrollmentServer 소켓 서버와 스레드로 여러 사용자의 동시 접근을 제어했습니다.",
     "image": "media/projects/java-registration/09.webp"
    },
    {
     "label": "BUILD",
     "title": "수강신청 규칙",
-    "text": "중복 신청과 시간표 충돌을 막고, 평균 4.0 이상은 21학점, 미만은 18학점까지만 신청되게 했습니다.",
+    "text": "이미 신청한 과목은 다시 받지 않고, 과목 시간표를 요일·시작·종료 시각(TimeSlot)으로 풀어 겹치면 막으며, 평균 4.0 이상은 21학점, 미만은 18학점까지만 신청되게 했습니다.",
     "image": "media/projects/java-registration/01.webp"
    },
    {
@@ -2231,7 +2233,7 @@
    },
    {
     "file": "media/projects/java-registration/09.webp",
-    "caption": "학생·교직원·수강 서비스 클래스 관계도",
+    "caption": "전체 클래스 다이어그램 — model·view·service·server·util 클래스와 화면 생성(«create») 관계",
     "kind": "diagram",
     "w": 1123,
     "h": 1600
@@ -2245,7 +2247,7 @@
    },
    {
     "file": "media/projects/java-registration/03.webp",
-    "caption": "SQLite 테이블 구조와 로그인 검증 코드",
+    "caption": "SQLite students·teachers 테이블 구조와 PreparedStatement로 비밀번호를 대조하는 LoginService 코드",
     "kind": "screenshot",
     "w": 591,
     "h": 483
@@ -2259,7 +2261,7 @@
    },
    {
     "file": "media/projects/java-registration/01.webp",
-    "caption": "시간이 겹치는 두 과목이 강조된 과목 DB와 신청 화면",
+    "caption": "시간이 겹치는 두 과목(1002·1007, 화·목 13:00–14:30)이 강조된 과목 DB와 신청 화면",
     "kind": "screenshot",
     "w": 609,
     "h": 655
@@ -2293,7 +2295,7 @@
   "period": "2025.05 – 2025.07",
   "category": "software",
   "oneLiner": "팬이 웹툰 영상화에 소액 투자하는 크라우드펀딩 웹앱",
-  "summary": "웹툰 드라마화 과정의 불투명한 수익 분배 문제를 풀기 위한 팬 참여형 크라우드펀딩 웹앱입니다. 프론트엔드 개발, Supabase 연동, UI/UX 구현을 맡았습니다.",
+  "summary": "웹툰 드라마화 과정의 불투명한 수익 분배를 풀기 위해, 팬이 영상화 제작비에 소액 투자하는 크라우드펀딩 웹앱을 만들었습니다. 3인 팀에서 프론트엔드 개발·Supabase 연동·UI/UX 구현을 맡았고, 이를 웹툰·소설로 넓힌 플랫폼으로 2025 도전! 생활혁신 아이디어 리그 최우수상을 받았습니다.",
   "role": [
    "프론트엔드 개발",
    "Supabase 연동",
@@ -2336,26 +2338,26 @@
    {
     "label": "IDEA",
     "title": "팬이 곧 투자자",
-    "text": "팬이 좋아하는 웹툰의 드라마 제작비에 소액 투자하고, 작품이 성공하면 수익을 나눠 받는 구조를 기획했습니다.",
+    "text": "팬이 좋아하는 웹툰의 드라마 제작비에 소액 투자하고, 작품이 성공하면 수익을 나눠 받는 구조입니다. 손쉬운 투자·포트폴리오 확인·마일리지 세 가지로 풀었습니다.",
     "image": "media/projects/kakao-fin-next/04.webp"
    },
    {
     "label": "BUILD",
     "title": "투자 흐름 구현",
-    "text": "Next.js 15와 Supabase로 웹툰 목록, Zod 투자 금액 검증, 투자 내역 저장, Recharts 수익률 그래프를 구현했습니다.",
+    "text": "Next.js 15와 Supabase로 웹툰 목록 → 상세 → 투자 금액 검증(React Hook Form·Zod) → 투자 내역 저장 → Recharts 수익률 그래프로 이어지는 투자 흐름을 구현했습니다.",
     "image": "media/projects/kakao-fin-next/08.webp"
    },
    {
     "label": "RESULT",
     "title": "최우수상 수상",
-    "text": "시민 참여형 웹툰 펀딩 플랫폼 아이디어로 2025 도전! 생활혁신 아이디어 리그에서 최우수상을 받았습니다.",
+    "text": "웹툰·소설로 범위를 넓힌 시민 참여형 펀딩 플랫폼으로, 35개 팀이 참가한 2025 도전! 생활혁신 아이디어 리그에서 최우수상을 받았습니다.",
     "image": "media/projects/kakao-fin-next/10.webp"
    }
   ],
   "images": [
    {
     "file": "media/projects/kakao-fin-next/01.webp",
-    "caption": "시민 참여형 웹툰 펀딩 플랫폼 WEEK 표지",
+    "caption": "WEEK(Webtoon Equity for Everyone's K-Culture) 사업계획서 표지 · 2025.10",
     "kind": "document",
     "w": 1046,
     "h": 587
@@ -2390,7 +2392,7 @@
    },
    {
     "file": "media/projects/kakao-fin-next/06.webp",
-    "caption": "포트폴리오 확인 화면을 담은 발표 슬라이드",
+    "caption": "포트폴리오 화면: 총 자산·투자 수익 현황·충전",
     "kind": "document",
     "w": 1119,
     "h": 624
@@ -2404,14 +2406,14 @@
    },
    {
     "file": "media/projects/kakao-fin-next/08.webp",
-    "caption": "프론트엔드·브라우저·DB 시스템 구성도",
+    "caption": "시스템 구성도: 프론트엔드·사용자 브라우저·DB/백엔드(OAuth·PostgreSQL·정적 파일)",
     "kind": "diagram",
     "w": 1600,
     "h": 1345
    },
    {
     "file": "media/projects/kakao-fin-next/09.webp",
-    "caption": "Supabase 테이블 ERD (users·webtoons 등)",
+    "caption": "Supabase ERD: users·investments·webtoons·webtoon_details·asset_history",
     "kind": "diagram",
     "w": 1228,
     "h": 1600
@@ -2448,13 +2450,13 @@
  },
  {
   "id": "legal-ai-platform",
-  "title": "비전문가용 리걸 AI 정리 플랫폼",
-  "titleEn": "Legal AI Case Organizer",
+  "title": "비전문가용 증거정리 리걸 AI 플랫폼",
+  "titleEn": "Legal AI Evidence Organizer",
   "year": "2026",
   "period": "",
   "category": "ai",
-  "oneLiner": "사건 자료를 시간순으로 구조화하는 비전문가용 도구 기획",
-  "summary": "사건 정보를 시간 순서와 구조화된 데이터로 정리해 비전문가도 사실관계와 증거의 흐름을 파악하도록 돕는 도구를 기획했습니다. 법률 판단이 아닌 정보 정리 지원이 목표입니다.",
+  "oneLiner": "법률 상담 전, 흩어진 증거를 육하원칙과 시간축으로 정리하는 리걸 AI 기획",
+  "summary": "스토킹·명예훼손·사기처럼 증거가 카카오톡·SNS DM·이메일에 흩어지는 사건을 위해, 사건 정보를 육하원칙으로 구조화하고 사건 개요·관련 인물·증거 목록·시간 순서·관련 법령을 한 사실 파일로 묶는 리걸 AI를 기획했습니다. 법률 판단은 하지 않고, 법률 상담을 준비하는 비전문가가 자료를 정리하고 핵심 쟁점을 짚도록 돕습니다.",
   "role": [],
   "team": "",
   "tools": [],
@@ -2470,41 +2472,41 @@
   "story": [
    {
     "label": "PROBLEM",
-    "title": "흩어진 사건 자료",
-    "text": "사건 자료는 문서·메모·기록으로 흩어지기 쉬워 경과와 자료 간 관계를 한눈에 파악하기 어렵습니다.",
+    "title": "흩어진 디지털 증거",
+    "text": "스토킹·명예훼손·사기 피해자는 수백 개의 카카오톡·SNS DM·이메일이 뒤섞인 증거를 마주합니다. 증거가 여러 플랫폼에 흩어져 있어 시간 순서와 관계자를 특정하기 어렵습니다.",
     "image": "media/projects/legal-ai-platform/03.webp"
    },
    {
     "label": "IDEA",
-    "title": "시간축 위의 사건 구조",
-    "text": "사건 요소를 항목으로 나눠 시점순으로 배열하고, 단계별로 확인하는 흐름과 시간·인물·증거를 잇는 구조를 구상했습니다.",
+    "title": "사실 파일과 증거 타임라인",
+    "text": "사용자가 기억하는 사건 정보를 육하원칙으로 구조화해 사건 개요·관련 인물·증거 목록·시간 순서·관련 법령을 담은 사실 파일로 묶고, 증거 타임라인과 사실 연결 네트워크로 펼칩니다. 빠진 개요와 연결 정보는 다시 확인하도록 안내합니다.",
     "image": "media/projects/legal-ai-platform/02.webp"
    },
    {
     "label": "RESULT",
-    "title": "창업아이디어 경진대회 수상",
-    "text": "2026 GIST-호남권대학 창업아이디어 경진대회에서 장려상을 받았습니다.",
+    "title": "16팀 중 4위 · 장려상",
+    "text": "2026 GIST-호남권대학 창업아이디어 경진대회 발표평가 16팀 중 4위로 장려상을 받았고, 이 기획은 학교폭력 증거 전처리 AI로 이어졌습니다.",
     "image": "media/projects/legal-ai-platform/01.webp"
    }
   ],
   "images": [
    {
     "file": "media/projects/legal-ai-platform/01.webp",
-    "caption": "2026 GIST-호남권대학 창업아이디어 경진대회 장려상 시상",
+    "caption": "2026 GIST-호남권대학 창업아이디어 경진대회 장려상 시상 · 2026.05.20",
     "kind": "photo",
     "w": 1600,
     "h": 1200
    },
    {
     "file": "media/projects/legal-ai-platform/02.webp",
-    "caption": "FACTLINE 포스터 — 사실 파일·증거 타임라인·법령 DB",
+    "caption": "출품 포스터 ‘FACTLINE’ — 사실 파일(사건 개요·관련 인물·증거 목록·시간 순서·관련 법령)·증거 타임라인·법령 데이터베이스",
     "kind": "render",
     "w": 1420,
     "h": 795
    },
    {
     "file": "media/projects/legal-ai-platform/03.webp",
-    "caption": "경진대회 발표 현장 · 증거 정리의 어려움 슬라이드",
+    "caption": "발표평가 현장 — ‘증거 정리의 어려움’: 스토킹·명예훼손·사기 사건의 흩어진 디지털 증거",
     "kind": "photo",
     "w": 1600,
     "h": 901
@@ -2531,11 +2533,11 @@
   "period": "",
   "category": "mobility",
   "oneLiner": "에듀카트 캠프에서 만든, 사람이 탈 수 있는 아두이노 전기차량(우수상)",
-  "summary": "에듀카트 기반 비즈니스모델 개발 캠프에서 파워서플라이와 페달을 활용해 사람이 탑승할 수 있는 크기의 아두이노 전기차량(에듀카트)을 제작해 우수상을 받았습니다. 만드는 과정에서 조향장치와 제어 로직을 익혔습니다.",
+  "summary": "4개 대학이 함께 연 에듀카트 기반 비즈니스모델 개발 캠프(2박 3일)에서, 아두이노 메가로 파워서플라이 차단기와 전원을 제어하고 유압 브레이크·배터리 잔량을 센싱하는 1인 탑승 전기차량을 팀과 함께 만들어 우수상을 받았습니다.",
   "role": [],
   "team": "",
   "tools": [
-   "Arduino"
+   "Arduino Mega"
   ],
   "awards": [
    "에듀카트 기반 비즈니스모델 개발 캠프 · 우수상"
@@ -2545,19 +2547,19 @@
    {
     "label": "BUILD",
     "title": "탑승형 전기차량 제작",
-    "text": "파워서플라이와 페달을 활용해 사람이 탑승할 수 있는 크기의 차량을 만들었습니다.",
+    "text": "알루미늄 프레임에 핸들·시트를 얹고 파워서플라이와 페달을 활용해, 사람이 실제로 탈 수 있는 크기의 전기차량을 만들었습니다.",
     "image": "media/projects/manual-ev/02.webp"
    },
    {
     "label": "RESULT",
     "title": "완성 차량과 제작 팀",
-    "text": "사람이 탈 수 있는 1인용 전기 차량(에듀카트)을 팀과 함께 완성해 캠프에서 우수상을 받았습니다.",
+    "text": "사람이 탈 수 있는 1인용 전기차량(에듀카트)을 팀과 함께 완성해 2024년 5월 25일 캠프 우수상을 받았습니다.",
     "image": "media/projects/manual-ev/01.webp"
    },
    {
     "label": "LEARNED",
     "title": "조향장치와 제어 로직",
-    "text": "차량을 직접 만들며 조향장치와 아두이노 기반 제어 로직에 대한 이해를 높였습니다.",
+    "text": "아두이노 메가로 차단기·전원을 제어하고 유압 브레이크·배터리 잔량을 센싱하며, 조향장치와 제어 로직을 하드웨어와 하나로 묶는 과정을 익혔습니다.",
     "image": ""
    }
   ],
@@ -2591,10 +2593,10 @@
   "title": "결식아동 예약결제 앱",
   "titleEn": "GFOOD Meal Reservation App",
   "year": "2024",
-  "period": "",
+  "period": "2024.07 – 2024.12",
   "category": "software",
-  "oneLiner": "결식카드 가맹점과 착한식당을 지도로 찾는 서비스",
-  "summary": "결식아동이 결제 때 카드를 내미는 심리적 부담을 덜도록 기획했습니다. 공공데이터로 결식카드 가맹점·착한식당을 지도에 표시하고 비대면 예약으로 확장하는 구조를 설계했습니다.",
+  "oneLiner": "결식카드 가맹점·착한식당을 지도로 찾는 웹 서비스",
+  "summary": "결식아동이 결제할 때 결식카드를 내밀어야 하는 심리적 부담을 덜기 위해 기획한 GFOOD입니다. 공공데이터로 결식카드 가맹점·착한식당·편의점을 지도에 표시하는 웹 서비스를 FastAPI·MariaDB로 만들고, 비대면 예약·결제로 넓히는 구조를 설계했습니다.",
   "role": [],
   "team": "",
   "tools": [
@@ -2612,19 +2614,19 @@
    {
     "label": "IDEA",
     "title": "지도로 찾고 예약까지",
-    "text": "로그인 → 지도 → 가게 선택 → 상세 모달 → 예약으로 이어지는 화면 흐름을 설계했습니다.",
+    "text": "카카오 로그인 → 지도(결식카드·착한식당·편의점 탭) → 가게 선택 → 상세 모달 → 예약으로 이어지는 흐름과 검색·예약 목록·회원정보 화면을 설계했습니다.",
     "image": "media/projects/meal-reservation-app/01.webp"
    },
    {
     "label": "BUILD",
     "title": "공공데이터를 DB로",
-    "text": "공공데이터 CSV를 pymysql로 MariaDB에 적재하고, 주소는 Kakao API로 좌표로 바꿨습니다.",
+    "text": "공공데이터 CSV를 pymysql로 MariaDB에 적재하고, 주소는 Kakao API로 위경도 좌표로 바꿨습니다. 테이블은 가게·메뉴·사용자·예약 4개로 설계했습니다.",
     "image": "media/projects/meal-reservation-app/02.webp"
    },
    {
     "label": "BUILD",
     "title": "FastAPI 서버 구조",
-    "text": "웹 → FastAPI → MariaDB 구조입니다. 마커를 누르면 가게 ID로 상세 API를 호출해 모달에 띄웁니다.",
+    "text": "웹 → FastAPI(REST) → MariaDB 3계층 구조입니다. 지도 마커를 누르면 저장해 둔 가게 ID로 /stores/{store_id}를 호출해 상세 정보를 모달에 띄웁니다.",
     "image": "media/projects/meal-reservation-app/03.webp"
    },
    {
@@ -2644,7 +2646,7 @@
    },
    {
     "file": "media/projects/meal-reservation-app/03.webp",
-    "caption": "사용자 기기–FastAPI 서버–MariaDB 구조도",
+    "caption": "클라이언트–HTTP REST API 서버–MariaDB 3계층 구조도",
     "kind": "diagram",
     "w": 771,
     "h": 422
@@ -2683,7 +2685,7 @@
   "period": "",
   "category": "iot",
   "oneLiner": "제습 중 나온 수분으로 발전하도록 설계한 순환형 제습장치",
-  "summary": "실리카겔 B형이 흡수한 습기를 PTC 세라믹 발열소자로 방출시키고, 그 수분을 수분자가발전부로 모아 전기를 얻는 구조를 설계했습니다. 3D 프린팅 케이스와 회로로 시제품을 만들어 전시했습니다.",
+  "summary": "제습 과정에서 버려지는 수분을 다시 발전에 쓰는 순환형 제습장치입니다. 실리카겔 B형으로 흡습하고 5V PTC 세라믹 발열소자로 재생하며, 방출된 수분을 한 통로로 모아 수분자가발전부로 보내는 구조를 설계했습니다. 3D 프린팅 케이스와 회로로 시제품을 만들어 RIS 에너지신산업 성과공유회에 전시했고, 2024년 12월 한 달 동안 상 4개를 받았습니다.",
   "role": [
    "팀장"
   ],
@@ -2713,26 +2715,26 @@
    {
     "label": "IDEA",
     "title": "습기로 습기를 잡는다",
-    "text": "실리카겔로 흡습하고 PTC로 가열해 수분을 방출한 뒤, 한 통로로 모아 수분자가발전부로 보내는 순환 구조입니다.",
+    "text": "실리카겔로 흡습하고 PTC로 가열해 수분을 방출한 뒤, 한 통로로 모아 수분자가발전부로 보냅니다. 얻은 전기는 배터리에 모아 다시 실리카겔 재생에 쓰는 순환 구조입니다.",
     "image": "media/projects/moisture-dehumidifier/04.webp"
    },
    {
     "label": "BUILD",
     "title": "케이스·회로 제작",
-    "text": "상·하부 케이스와 내부 구조를 3D 설계·출력하고, 회로를 구성해 조립·테스트했습니다.",
+    "text": "구조 설계 → 상·하부 케이스·내부 구조 3D 설계 → 3D 프린팅·가공 → 소자 연결부·내부 회로 설계 → 배터리 부품 제작·테스트 → 조립·테스트 순으로 시제품을 만들었습니다.",
     "image": "media/projects/moisture-dehumidifier/01.webp"
    },
    {
     "label": "RESULT",
     "title": "시제품 전시·수상",
-    "text": "RIS 에너지신산업 성과공유회에 시제품을 전시했고, G-Startup 캠프 최우수상 등을 받았습니다.",
+    "text": "2024년 12월 G-Startup 아이디어 캠프 최우수상·에너지위너상, 제1회 전북권 지역 문제 해결 아이디어 경진대회 우수상, LINC 3.0 창의대첩 최우수상을 연이어 받았고, RIS 에너지신산업 성과공유회에 시제품을 전시했습니다.",
     "image": "media/projects/moisture-dehumidifier/03.webp"
    }
   ],
   "images": [
    {
     "file": "media/projects/moisture-dehumidifier/02.webp",
-    "caption": "온·습도 LCD와 실리카겔 팩이 놓인 장치 상판",
+    "caption": "온·습도 LCD와 버튼, 실리카겔 팩이 놓인 장치 상판",
     "kind": "photo",
     "w": 1600,
     "h": 901
@@ -2779,8 +2781,8 @@
   "year": "2024–2025",
   "period": "",
   "category": "iot",
-  "oneLiner": "노트북 폐열을 펠티어 소자로 회수해 냉각에 재활용하려는 쿨러",
-  "summary": "펠티어 소자의 열전 발전 원리로 노트북 폐열을 회수해 냉각 보조에 재활용하는 구조를 탐색했습니다. 3D 프린팅으로 거치대형 시제품을 제작했고, 아이디어로 장려상을 받았습니다.",
+  "oneLiner": "노트북 폐열을 펠티어 소자로 전기로 바꿔 냉각에 다시 쓰도록 설계한 거치대형 쿨러",
+  "summary": "노트북 CPU·GPU에서 나오는 폐열을 펠티어 소자의 열전 발전으로 전기로 바꿔, 냉각 팬 구동과 충전에 다시 쓰도록 설계한 거치대형 쿨러입니다. 창업 동아리 팀 '늘솔길' 팀장으로 이 아이디어로 생활 속 에너지 창업 아이디어 경진대회 장려상을 받았고, 이를 계기로 3D 프린팅 케이스·회로·내장 배터리를 갖춘 시제품을 만들어 RIS 에너지신산업 성과공유회에 전시했습니다.",
   "role": [
    "팀장"
   ],
@@ -2805,19 +2807,19 @@
    {
     "label": "IDEA",
     "title": "버려지는 열을 전기로",
-    "text": "펠티어 소자의 열전 발전 원리로 노트북 폐열을 회수해 냉각 보조에 재활용하는 구조를 구상했습니다.",
+    "text": "노트북 하판으로 빠져나오는 CPU·GPU 열을 펠티어 소자의 열전 발전으로 전기로 바꾸고, 그 전력으로 냉각 팬을 돌리거나 충전에 쓰는 구조를 구상했습니다.",
     "image": "media/projects/peltier-cooler/01.webp"
    },
    {
     "label": "BUILD",
     "title": "3D 프린팅 거치대",
-    "text": "상·하부 케이스와 내부 구조를 3D로 설계·출력하고, 소자 연결부와 내부 회로, 배터리 부품을 조립했습니다.",
+    "text": "구조 설계부터 상·하부 케이스 3D 설계·출력, 소자 연결부·내부 회로 설계, 배터리 부품 제작·테스트, 조립·테스트까지 거쳐 거치대형 시제품을 완성했습니다.",
     "image": "media/projects/peltier-cooler/07.webp"
    },
    {
     "label": "RESULT",
     "title": "전시와 수상",
-    "text": "RIS 에너지신산업 성과공유회에 시제품을 전시했고, 생활 속 에너지 창업 아이디어 경진대회 장려상을 받았습니다.",
+    "text": "생활 속 에너지 창업 아이디어 경진대회에서 장려상(2024.11)을 받았고, RIS 에너지신산업 성과공유회에 시제품을 전시했습니다.",
     "image": "media/projects/peltier-cooler/02.webp"
    }
   ],
@@ -2831,28 +2833,28 @@
    },
    {
     "file": "media/projects/peltier-cooler/07.webp",
-    "caption": "3D 프린팅으로 출력한 거치대 부품들",
+    "caption": "3D 프린팅으로 출력한 거치대 부품: 각도 조절 톱니 레일과 지지대",
     "kind": "photo",
     "w": 1080,
     "h": 1440
    },
    {
     "file": "media/projects/peltier-cooler/06.webp",
-    "caption": "뒷면: 냉각 팬 2개와 배선",
+    "caption": "뒷면: 12V 냉각 팬 2개와 배선",
     "kind": "photo",
     "w": 1440,
     "h": 1081
    },
    {
     "file": "media/projects/peltier-cooler/03.webp",
-    "caption": "정면: 통풍 그릴과 받침대 표시창 2개",
+    "caption": "정면: 통풍 그릴과 받침대의 숫자 표시창·소형 디스플레이",
     "kind": "photo",
     "w": 1440,
     "h": 1081
    },
    {
     "file": "media/projects/peltier-cooler/01.webp",
-    "caption": "상판 덮개를 연 내부 배선과 회로 기판",
+    "caption": "상판 덮개를 연 내부: 냉각 팬·배선·스위치·회로 기판",
     "kind": "photo",
     "w": 901,
     "h": 1600
@@ -2900,7 +2902,7 @@
   "period": "",
   "category": "ai",
   "oneLiner": "Slack 챗봇으로 퍼스널 컬러를 추천하는 AWS 서비스",
-  "summary": "AWS 클라우드와 Slack 챗봇을 활용해 배경색과 얼굴 피부색 정보를 조합하고, 그 결과로 퍼스널 컬러를 추천하는 서비스를 만든 프로젝트입니다.",
+  "summary": "Slack 챗봇 대화로 배경색과 얼굴 피부색 정보를 받아 조합하고, 그 결과로 퍼스널 컬러를 추천하는 서비스를 AWS 클라우드 서버 위에 만들었습니다. 이미지에서 색을 추출해 데이터화하고, 그 데이터로 추천 결과를 비교합니다.",
   "role": [],
   "team": "",
   "tools": [
@@ -2914,13 +2916,13 @@
     "label": "IDEA",
     "title": "배경색 + 피부색 조합",
     "text": "배경의 색과 얼굴 피부색을 조합해 퍼스널 컬러 결과치를 도출하는 것이 핵심입니다.",
-    "image": "media/projects/personal-color-bot/01.webp"
+    "image": ""
    },
    {
     "label": "BUILD",
     "title": "필요 기능 정리",
-    "text": "LAB 색 모델의 명도와 MTCNN 얼굴영역 추출을 필요 기능으로 정리했습니다.",
-    "image": ""
+    "text": "색을 명도(L)와 두 색축(a·b)으로 나누는 LAB 색 모델의 명도, 그리고 P-Net·R-Net·O-Net 3단계로 얼굴을 찾는 MTCNN 얼굴영역 추출을 필요 기능으로 정리했습니다.",
+    "image": "media/projects/personal-color-bot/01.webp"
    },
    {
     "label": "BUILD",
@@ -2932,7 +2934,7 @@
   "images": [
    {
     "file": "media/projects/personal-color-bot/01.webp",
-    "caption": "필요기능 슬라이드: LAB 색 모델과 MTCNN 얼굴영역 추출",
+    "caption": "필요 기능 슬라이드 — LAB 색 모델의 명도, MTCNN 3단계(P-Net·R-Net·O-Net) 얼굴영역 추출",
     "kind": "diagram",
     "w": 662,
     "h": 587
@@ -3060,8 +3062,8 @@
   "year": "2026",
   "period": "",
   "category": "ai",
-  "oneLiner": "서울 생활인구 데이터를 지도로 보여주는 모바일 서비스 기획",
-  "summary": "빅데이터 경진대회 출품작입니다. 서울 생활인구 데이터를 지도에 시각화하고, 지역 이슈와 연계해 장소별 혼잡도를 예측하는 모바일 앱을 기획했습니다.",
+  "oneLiner": "서울 생활인구를 혼잡도 지도로 보여 주는 모바일 서비스 기획",
+  "summary": "빅데이터 경진대회 출품작입니다. 서울 생활인구 데이터를 지도에 시각화하고, 지역 이슈·과거 패턴과 연계해 장소별 혼잡도를 예측하는 모바일 앱을 기획했습니다. 혼잡할 때 대안 장소를 알리는 스마트 알림과 엘리베이터·휠체어 무장애 필터, 여행 플래너를 담았습니다.",
   "role": [],
   "team": "",
   "tools": [],
@@ -3077,13 +3079,13 @@
    {
     "label": "IDEA",
     "title": "지도 + 지역 이슈 연계",
-    "text": "지역별 인구 분포를 지도로 보여주고, 주요 이슈와 과거 패턴으로 밀도 예측을 구상했습니다.",
+    "text": "지역별 인구 분포를 지도로 보여 주고, 지역 주요 이슈와 과거 시간 패턴을 함께 읽어 밀도를 예측하는 기능을 구상했습니다.",
     "image": "media/projects/population-viz/02.webp"
    },
    {
     "label": "BUILD",
     "title": "모바일 화면 흐름 설계",
-    "text": "관심 지역을 고르고 정보를 단계적으로 확인하는 지도 중심 화면 흐름을 설계했습니다.",
+    "text": "홈·지도·플래너·무장애 탭으로 나누고, 지도에서는 여유·보통·혼잡·매우혼잡 4단계 마커와 엘리베이터·휠체어 필터로 장소를 고르게 했습니다. 혼잡한 곳은 \"강남역 지금 매우 혼잡해요!\"처럼 알리고 성수동·인사동 같은 대안을 추천합니다.",
     "image": ""
    }
   ],
@@ -3124,7 +3126,7 @@
   "period": "",
   "category": "iot",
   "oneLiner": "손잡이 압력센서로 손 누름 동작을 기록하는 측정 클리커",
-  "summary": "압력센서로 발달장애 아동의 손 움직임을 측정하려는 클리커 프로토타입입니다. 손잡이형 하우징을 설계하고, 센서 데이터를 보호자 앱 점수로 보여주는 흐름을 구상했습니다.",
+  "summary": "발달장애 아동의 손 움직임을 데이터로 남기기 위해, 손잡이 압력센서로 누름 동작과 압력 변화를 기록하는 클리커 프로토타입입니다. 하우징 CAD 설계를 맡았습니다. 4채널 압력 신호를 행동 지수(BS)로 묶어 MQTT·DB를 거쳐 보호자 앱 점수로 보여 주는 판단 알고리즘과 서비스 흐름은 발표 슬라이드에 정리한 설계 단계입니다.",
   "role": [
    "하우징 CAD 설계"
   ],
@@ -3152,19 +3154,19 @@
    {
     "label": "IDEA",
     "title": "보호자 점수 서비스",
-    "text": "센서 데이터를 MQTT로 DB에 쌓고, 행동 점수와 주간 상태를 보호자 앱으로 보여주는 구조를 구상했습니다.",
+    "text": "센서 데이터를 MQTT로 DB에 쌓고, 종합 점수와 주간·월간 상태를 보호자 앱으로 보여 주는 구조를 구상했습니다.",
     "image": "media/projects/pressure-clicker/05.webp"
    },
    {
     "label": "BUILD",
     "title": "압력센서 손잡이 하우징",
-    "text": "압력센서 손잡이·커버·스위치 삽입구를 나눠 설계했습니다. 하단 나사를 풀면 USB-C 포트로 충전하는 구조입니다.",
+    "text": "클리커 커버·압력센서 손잡이·손잡이 커버·스위치 삽입구를 나눠 설계했습니다. 하단 조립용 나사를 풀면 손잡이가 분해되고 USB-C 포트로 충전할 수 있습니다.",
     "image": "media/projects/pressure-clicker/01.webp"
    },
    {
     "label": "LEARNED",
     "title": "임상 활용 전 검증 과제",
-    "text": "측정엔 센서 보정·사용자별 편차·반복성 검증이, 임상·발달 평가엔 별도 검증과 전문가 검토가 먼저 필요합니다.",
+    "text": "측정 장치로 쓰려면 센서 보정·샘플링 조건·사용자별 편차·반복성 검증이, 임상·발달 평가에 쓰려면 별도 검증과 전문가 검토가 먼저라는 점을 정리했습니다.",
     "image": "media/projects/pressure-clicker/07.webp"
    }
   ],
@@ -3218,8 +3220,8 @@
   "year": "2026",
   "period": "",
   "category": "robotics",
-  "oneLiner": "4족 보행 구조와 제어 흐름을 탐색하는 로봇 프로젝트",
-  "summary": "서보모터와 출력 부품으로 4족 보행 로봇의 몸체와 다리를 조립한 초기 단계 프로젝트입니다. 보행 패턴과 관절 제어 방식은 아직 설계 후보 단계입니다.",
+  "oneLiner": "서보모터로 네 다리를 세우며 4족 보행 구조와 제어 흐름을 탐색하는 로봇",
+  "summary": "서보모터와 3D 출력 부품으로 몸체와 네 다리를 조립해 로봇을 네 다리로 세운 초기 단계 프로젝트입니다. 트롯(trot) 보행과 관절 PID 제어를 설계 후보로 두고, 목표 사양을 정한 뒤 시뮬레이션과 저속·무부하 시험으로 넘어갑니다.",
   "role": [],
   "team": "",
   "tools": [
@@ -3232,26 +3234,26 @@
    {
     "label": "IDEA",
     "title": "4족 보행 구조 탐색",
-    "text": "4족 보행 구조와 제어 흐름을 탐색하는 프로젝트로, 트롯(trot) 보행과 관절 PID 제어를 설계 후보로 두었습니다.",
+    "text": "사족보행은 네 다리의 지지·스윙 위상을 맞춰 무게중심을 안정적으로 옮겨야 하는 문제입니다. 대각선 다리를 교대로 움직이는 트롯(trot) 보행과, 목표각과 측정각의 오차로 관절을 맞추는 PID 제어를 설계 후보로 두었습니다.",
     "image": "media/projects/quadruped-robot/01.webp"
    },
    {
     "label": "BUILD",
     "title": "서보모터 다리 조립",
-    "text": "서보모터와 출력 부품을 조립해 몸체와 네 다리를 구성했습니다.",
+    "text": "3D 출력 프레임에 소형 서보모터를 끼워 몸체와 네 다리를 조립했습니다.",
     "image": "media/projects/quadruped-robot/02.webp"
    },
    {
     "label": "RESULT",
     "title": "네 다리로 선 로봇",
-    "text": "조립한 로봇이 네 다리로 서 있는 모습입니다. 보행 시험과 검증 결과는 아직 기록되지 않았습니다.",
+    "text": "조립을 마친 로봇이 네 다리로 섰습니다. 보행 시험은 목표 사양을 정한 뒤 이어갑니다.",
     "image": ""
    }
   ],
   "images": [
    {
     "file": "media/projects/quadruped-robot/01.webp",
-    "caption": "흰 출력 프레임에 서보모터를 단 4족 로봇이 선 모습",
+    "caption": "흰 3D 출력 프레임에 서보모터를 단 4족 로봇이 네 다리로 선 모습",
     "kind": "photo",
     "w": 901,
     "h": 1600
@@ -3285,7 +3287,7 @@
   "period": "",
   "category": "product",
   "oneLiner": "폐키보드 키캡·스위치로 만든 전북현대 업사이클 키링",
-  "summary": "전북에서 수거한 폐키보드의 키캡·스위치로 키링을 만들었습니다. 전북현대모터스FC와 협업해 경기장 팝업에서 1시간 만에 완판했고, 수익 전액을 초록우산에 기부했습니다.",
+  "summary": "전북에서 수거한 폐키보드를 세척·검수·분해해 키캡·스위치로 녹색 LED 키링 'Click to Green'을 만들었습니다. Drive Up 창업캠프 대상 뒤 전북현대모터스FC에 입점해 경기장 팝업에서 1시간 만에 준비 수량을 완판했고, 수익 전액을 초록우산에 기부했습니다.",
   "role": [
    "팀장"
   ],
@@ -3300,8 +3302,8 @@
     "label": "팝업 판매 시작 후 준비 수량 완판"
    },
    {
-    "value": "630만원",
-    "label": "판매 수익 전액 초록우산 기부"
+    "value": "전액",
+    "label": "판매 수익 초록우산 기부"
    }
   ],
   "story": [
@@ -3314,13 +3316,13 @@
    {
     "label": "BUILD",
     "title": "분해·선별·키링 제작",
-    "text": "수거한 폐키보드를 분해·선별해 키캡 키링 시제품을 만들고, Drive Up 창업캠프에서 대상을 받았습니다.",
+    "text": "수거한 폐키보드를 세척·검수 후 분해하고, 스위치는 기능 검수로 골라 키캡 키링 시제품을 만들었습니다. 2025 전북권 Drive Up 창업캠프에서 대상을 받았습니다.",
     "image": "media/projects/recap-jbmotors/03.webp"
    },
    {
     "label": "RESULT",
     "title": "경기장 팝업 1시간 완판",
-    "text": "2026년 4월 4일 전주월드컵경기장 Green Cycle 팝업에서 1시간 만에 완판, 수익 전액은 초록우산에 기부했습니다.",
+    "text": "2026년 4월 4일 전북현대–울산 HD 홈경기 때 전주월드컵경기장 Green Cycle 팝업에서 판매 1시간 만에 준비 수량을 완판했고, 수익 전액은 초록우산에 기부했습니다.",
     "image": "media/projects/recap-jbmotors/01.webp"
    },
    {
@@ -3428,7 +3430,7 @@
   "period": "",
   "category": "software",
   "oneLiner": "병동 환자의 재활 운동을 리듬 게임으로 풀어낸 VR 게임",
-  "summary": "병동 환자의 반복적인 재활 활동을 리듬 게임 형태로 구성해 참여와 운동 지속을 돕는 프로젝트입니다. C#과 Unity로 VR 게임을 구현해 스마트헬스케어 SW비교과 경진대회에서 우수상을 받았습니다.",
+  "summary": "병동 환자의 반복 재활 운동을 리듬 게임으로 구성해 치료 참여와 운동 지속을 돕는 VR 게임입니다. C#·Unity로 사용자 움직임을 실시간 반영하도록 구현해 2023 스마트헬스케어 SW비교과 경진대회에서 우수상(SW중심대학사업단장상)을 받았습니다.",
   "role": [
    "VR 재활 게임 설계·구현"
   ],
@@ -3456,19 +3458,19 @@
    {
     "label": "IDEA",
     "title": "재활을 리듬 게임으로",
-    "text": "재활 활동을 리듬 게임 형태로 구성해 운동 과정의 몰입을 높이고 지속을 돕는 방안을 탐색했습니다.",
+    "text": "병동에서 재활하는 환자를 대상으로, 재활 동작을 리듬 게임으로 구성해 운동에 몰입하고 재활을 이어 가도록 돕는 서비스 개념을 세웠습니다.",
     "image": ""
    },
    {
     "label": "BUILD",
     "title": "Unity·C# VR 게임",
-    "text": "C#과 Unity로 재활 환자의 움직임을 반영하는 VR 헬스케어 게임을 설계하고 구현했습니다.",
+    "text": "카메라 시점 기반 VR 기기의 동작 원리를 분석하고, 사용자 움직임을 실시간 반영하는 모션 제어를 C#·Unity로 구현했습니다. 오브젝트 상호작용·물리 엔진·UI까지 전체 흐름에 맞춰 게임 구조를 설계했습니다.",
     "image": "media/projects/rehab-game/01.webp"
    },
    {
     "label": "RESULT",
     "title": "경진대회 우수상",
-    "text": "2023학년도 스마트헬스케어 SW비교과 경진대회에서 우수상(SW중심대학사업단장상)을 받았습니다.",
+    "text": "원광대학교 SW중심대학사업단이 주최한 2023학년도 스마트헬스케어 특성화 분야 SW비교과과정 집체교육 및 경진대회에서 우수상(SW중심대학사업단장상)과 장학금 80만 원을 받았습니다.",
     "image": "media/projects/rehab-game/06.webp"
    }
   ],
@@ -3553,7 +3555,7 @@
    {
     "label": "BUILD",
     "title": "4개 게임 직접 구현",
-    "text": "숫자야구·뱀·지뢰찾기·테트리스를 C#으로 구현하고, 게임 종료 시 점수를 Score 속성으로 넘기도록 했습니다.",
+    "text": "숫자야구·뱀·지뢰찾기·테트리스를 각각 독립 Form으로 구현했습니다. 게임이 끝나면 Score 속성으로 점수를 넘겨, 메인 폼이 사용자별 최근·최고 점수로 기록합니다.",
     "image": ""
    },
    {
@@ -3572,7 +3574,7 @@
   "images": [
    {
     "file": "media/projects/retrofit-game/01.webp",
-    "caption": "로그인→메인→로딩→게임으로 이어지는 폼 전환 구조도",
+    "caption": "기획 단계의 폼 전환 구조도 — 로그인 → 메인 → 로딩 → 게임",
     "kind": "diagram",
     "w": 1600,
     "h": 900
@@ -3603,8 +3605,8 @@
   "year": "2023",
   "period": "",
   "category": "robotics",
-  "oneLiner": "리프팅·클램핑 기구로 미션을 수행하는 해커톤 로봇",
-  "summary": "리프팅·클램핑 구조를 기획하고 3D 설계, 회로 배선, 모터 제어, 조작 앱을 하나의 로봇으로 통합했습니다. 2023 Ticket to the Dream 대학생 해커톤에서 최우수상을 받았습니다.",
+  "oneLiner": "리프트·집게 기구로 상대 로봇을 밀어내는 해커톤 로봇",
+  "summary": "'로봇 밀어내기' 미션을 위해 리프트·집게(클램핑) 구조를 기획하고, 3D 설계·회로 배선·모터 제어·조작 앱을 한 로봇으로 통합했습니다. 4인 팀으로 2023 Ticket to the Dream 대학생 해커톤 최우수상(SW중심대학사업단장상)을 받았습니다.",
   "role": [],
   "team": "용진은 못말려 (4명: 김용진, 권용현, 박세정, 이빈)",
   "tools": [],
@@ -3624,27 +3626,27 @@
   "story": [
    {
     "label": "PROBLEM",
-    "title": "들고 고정하는 미션",
-    "text": "상대 로봇을 밀어내는 미션에는 이동뿐 아니라 들어 올리고 고정하는 기구 동작, 구동 회로와 모터, 조작 인터페이스가 함께 필요했습니다.",
+    "title": "'로봇 밀어내기' 미션",
+    "text": "상대 로봇을 밀어내려면 이동뿐 아니라 들어 올리고 고정하는 기구 동작, 이를 움직일 회로·모터, 명령을 전달할 조작 인터페이스가 함께 작동해야 했습니다.",
     "image": "media/projects/robot-push-hackathon/01.webp"
    },
    {
     "label": "BUILD",
     "title": "기구·회로·앱 구성",
-    "text": "리프팅·클램핑 구조를 3D로 모델링하고, 제어 보드·모터·전원 배선과 앱 기반 조작 방식을 구성했습니다.",
+    "text": "리프트·집게 구조를 3D로 모델링하고, 제어 보드·모터·전원 배선과 주행·기구 동작을 위한 모터 제어 흐름, 앱 기반 조작 방식을 구성했습니다.",
     "image": "media/projects/robot-push-hackathon/02.webp"
    },
    {
     "label": "TEST",
     "title": "시스템 통합 점검",
-    "text": "전원 배선 안정성, 부품 간 간섭, 제어 명령과 실제 동작의 일치 여부를 함께 점검하며 통합했습니다.",
-    "image": "media/projects/robot-push-hackathon/03.webp"
+    "text": "기구부의 하중과 구동 조건은 모터 선택·전원 설계로 이어집니다. 전원 배선 안정성, 부품 간 간섭, 제어 명령과 실제 동작의 일치를 함께 점검하며 한 시스템으로 통합했습니다.",
+    "image": ""
    },
    {
     "label": "RESULT",
     "title": "해커톤 최우수상",
-    "text": "2023 Ticket to the Dream 대학생 해커톤에서 팀 '용진은 못말려'(4명)로 최우수상을 받았습니다.",
-    "image": ""
+    "text": "2023 Ticket to the Dream 대학생 해커톤에서 팀 '용진은 못말려'(4명)로 최우수상(SW중심대학사업단장상)과 시상금 80만 원을 받았습니다.",
+    "image": "media/projects/robot-push-hackathon/03.webp"
    }
   ],
   "images": [
@@ -3657,7 +3659,7 @@
    },
    {
     "file": "media/projects/robot-push-hackathon/02.webp",
-    "caption": "로봇 기구부 3D 모델링 화면 모음",
+    "caption": "곡선형 팔·바퀴 구동부·외장 판을 담은 로봇 기구부 3D 모델링 화면 모음",
     "kind": "diagram",
     "w": 501,
     "h": 596
@@ -3809,8 +3811,8 @@
   "year": "2026",
   "period": "",
   "category": "robotics",
-  "oneLiner": "비전 인식으로 로봇팔을 제어하는 흐름을 3D 설계와 함께 검토",
-  "summary": "비전 인식 기반으로 로봇팔을 제어하는 흐름을 3D 설계와 함께 검토한 2026년 프로젝트입니다.",
+  "oneLiner": "비전 인식으로 로봇팔을 제어하는 흐름을 3D 설계와 함께 탐색",
+  "summary": "비전 인식으로 로봇팔을 제어하는 흐름을 3D 설계와 함께 탐색하고 있는 2026년 로봇 프로젝트입니다. 4족보행 로봇과 함께 Physical AI(로봇) 분야로 넓혀 가는 작업입니다.",
   "role": [],
   "team": "",
   "tools": [],
@@ -3820,22 +3822,17 @@
   "images": [],
   "cover": "",
   "videos": [],
-  "links": [
-   {
-    "label": "Notion 원문",
-    "url": "https://www.notion.so/333faf73802f80a3a073d981caee0c8a"
-   }
-  ]
+  "links": []
  },
  {
   "id": "worker-posture-ios",
   "title": "작업자 자세감지 iOS 앱",
   "titleEn": "Worker Posture Detection iOS App",
   "year": "2025",
-  "period": "",
+  "period": "2025.08",
   "category": "ai",
   "oneLiner": "보호구 착용과 작업 자세를 카메라로 확인하는 iOS 앱",
-  "summary": "YOLO로 안전모·안전조끼 착용을 탐지하고 MoveNet 관절 각도로 RULA·REBA·OWAS 자세 점수를 내는 iOS 앱입니다. 조건에 따라 위험 로그와 화면 캡처를 저장합니다.",
+  "summary": "작업자 안전 iOS 앱 '세잎(SAFE)'입니다. YOLO로 사람·안전모·안전조끼를 탐지해 착용 여부를 판정하고, MoveNet 관절 각도를 RULA·REBA·OWAS 평가표에 대입해 자세 점수를 냅니다. 기준 점수 이상이면 화면을 캡처해 기록합니다. 4인 팀에서 객체 인식과 Python 데이터·모델 처리를 맡아 2025 HUSS AI 경진대회에 출품했습니다.",
   "role": [
    "객체 인식",
    "Python 기반 데이터·모델 처리"
@@ -3866,19 +3863,19 @@
    {
     "label": "BUILD",
     "title": "YOLO 보호구 탐지",
-    "text": "Vision·Core ML로 YOLO를 실행해 사람·안전모·안전조끼를 탐지하고 착용 여부를 판정합니다.",
+    "text": "Vision·Core ML로 YOLO를 돌려 사람·안전모·안전조끼를 탐지하고, IoU로 보호구 박스를 사람과 짝지어 착용 여부를 판정합니다. 미착용은 0.80, 착용은 0.60으로 임계값을 달리 두고 박스 EMA 스무딩으로 프레임 간 흔들림을 줄였습니다.",
     "image": "media/projects/worker-posture-ios/02.webp"
    },
    {
     "label": "BUILD",
     "title": "MoveNet 관절 각도",
-    "text": "MoveNet으로 신체 키포인트를 추정하고 목·허리·팔·다리 관절 각도를 계산합니다.",
+    "text": "MoveNet으로 코·눈·귀·어깨·팔꿈치·손목·엉덩이·무릎·발목 17개 키포인트를 잡고, 세 점이 이루는 각을 벡터 내적으로 계산해 목·허리·위팔·아래팔·다리·골반 각도를 구합니다.",
     "image": "media/projects/worker-posture-ios/04.webp"
    },
    {
     "label": "RESULT",
     "title": "자세 점수화와 위험 기록",
-    "text": "각도를 RULA·REBA·OWAS 평가표에 대입해 점수를 내고, 기준 이상이면 위험 로그와 화면을 저장합니다.",
+    "text": "각도를 버퍼에 모아 평균한 뒤 RULA·REBA·OWAS 평가표에 대입하고, RULA 5·REBA 8·OWAS 3점 이상이면 점수와 화면 캡처를 저장합니다. REBA에는 1분간의 정적·반복 자세를 가산합니다.",
     "image": "media/projects/worker-posture-ios/07.webp"
    }
   ],
@@ -3899,14 +3896,14 @@
    },
    {
     "file": "media/projects/worker-posture-ios/02.webp",
-    "caption": "YOLO 탐지 원리 도식 (출처: Redmon et al., 2016)",
+    "caption": "YOLO 탐지 원리 — S×S 격자, 박스·신뢰도, 클래스 확률 (Redmon et al., 2016)",
     "kind": "diagram",
     "w": 1600,
     "h": 1064
    },
    {
     "file": "media/projects/worker-posture-ios/04.webp",
-    "caption": "MoveNet 키포인트 추정 도식 (출처: TensorFlow)",
+    "caption": "MoveNet 키포인트 추정 4단계 (TensorFlow 공개 도식)",
     "kind": "diagram",
     "w": 1444,
     "h": 814
@@ -3942,10 +3939,10 @@
   "year": "2026",
   "period": "2026.09.02 – 2026.09.04",
   "category": "iot",
-  "oneLiner": "식물을 키우며 보상을 받는 아동 교육 스마트팜 + 앱",
-  "summary": "보상 기반 행동유도 아동교육 앱 「초록친구」입니다. 정서발달에 도움이 되는 식물 키우기를 스마트팜과 앱으로 관제·추적해 보상을 주어 성취감을 느끼게 하고, 식물이 자라는 과정을 타임랩스 영상으로 만들어 추억으로 간직하는 IoT 서비스입니다. 2026 호남·제주권 기술창업 메이커톤에서 대상(한국연구재단 이사장상, 상금 300만 원)을 받았습니다.",
+  "oneLiner": "식물을 돌본 만큼 보상이 쌓이는 아동 교육 스마트팜과 앱",
+  "summary": "보상 기반 행동유도 아동교육 앱 「초록친구」입니다. 정서발달에 도움이 되는 식물 키우기를 스마트팜과 앱으로 관제·추적해 돌본 만큼 보상을 주고, 자라는 과정을 타임랩스 영상으로 남겨 추억으로 간직하게 하는 IoT 서비스입니다. 4개 대학 5인 연합팀으로 3일 동안 시제품을 만들어 2026 호남·제주권 기술창업 메이커톤에서 대상(한국연구재단 이사장상, 상금 300만 원)을 받았습니다.",
   "role": [],
-  "team": "에듀팜 · 강성천, 권용현, 박나현, 정다인, 김경환 (전남대 · 순천제일대 · 원광대 · 국립순천대)",
+  "team": "에듀팜 · 김경환(전남대), 강성천(순천제일대), 권용현(원광대), 박나현(국립순천대), 정다인(전남대)",
   "tools": [
    "스마트팜 IoT",
    "센서 · 디스플레이 모듈",
@@ -3973,7 +3970,7 @@
    {
     "label": "PROBLEM",
     "title": "아이의 정서발달과 성취감",
-    "text": "발달장애 아동을 포함한 아이들이 스스로 무언가를 길러 내며 성취감을 느끼고, 꾸준한 행동을 이어가도록 돕고자 했습니다.",
+    "text": "식물 키우기는 아이의 정서발달에 도움이 됩니다. 발달장애 아동을 포함한 아이들이 스스로 무언가를 길러 내며 성취감을 느끼고, 꾸준한 행동을 이어가도록 돕고자 했습니다.",
     "image": ""
    },
    {
@@ -3985,7 +3982,7 @@
    {
     "label": "BUILD",
     "title": "스마트팜 + 앱 + 타임랩스",
-    "text": "3D 프린팅 하우징에 센서와 디스플레이를 단 투명 재배함을 만들고, 앱에서 화분 캐릭터가 자라는 화면으로 상태를 보여 줍니다. 자라는 과정은 타임랩스 영상으로 남깁니다.",
+    "text": "3D 프린팅 하우징에 센서와 디스플레이를 단 투명 재배함을 만들고, 앱에서는 화분 캐릭터가 새싹부터 열매까지 단계별로 자라는 화면으로 상태를 보여 줍니다. 자라는 과정은 타임랩스 영상으로 남깁니다.",
     "image": "media/projects/edufarm/01.webp"
    },
    {

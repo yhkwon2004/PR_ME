@@ -53,33 +53,38 @@ export function createInput({ next, prev, first, last, isBlocked, onKey, onPull,
     if (stepped) sceneUntil = now + Math.min(lockMs, 560);
   };
 
-  addEventListener(
-    'wheel',
-    (e) => {
-      if (isBlocked()) return;
-      const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY);
-      // 트랙패드 가로 스크롤은 가로로 넘기는 것(스크롤 영역 · 카드 덱)에 맡긴다
-      if (horizontal && (scrollableX(e.target) || e.target.closest?.('.deck-stage'))) return;
-      const d = horizontal ? e.deltaX : e.deltaY;
-      if (scrollableAncestor(e.target, Math.sign(d))) return;
-      e.preventDefault();
-      const now = performance.now();
-      if (now < lockUntil) {
-        acc = 0;
-        // 카드를 넘긴 뒤 트랙패드 관성이 이어지는 동안은 잠금을 늘려, 한 번 쓸어 넘기면 한 장만 넘어가게
-        if (stepped) lockUntil = Math.max(lockUntil, now + 200);
-        return;
-      }
-      acc += d;
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => (acc = 0), 220);
-      if (Math.abs(acc) > 55) {
-        fire(Math.sign(acc), 1500);
-        acc = 0;
-      }
-    },
-    { passive: false }
-  );
+  // 휠 넘김은 필름이 보일 때만 — 막을 수 있는(passive:false) 휠 리스너가 창에 붙어 있으면 페이지 스크롤마다 브라우저가
+  // 메인 스레드를 기다린다. 필름을 시작 · 다시 열 때 붙이고, 페이지가 덮으면 뗀다(setFilm)
+  const onWheel = (e) => {
+    if (isBlocked()) return;
+    const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    // 트랙패드 가로 스크롤은 가로로 넘기는 것(스크롤 영역 · 카드 덱)에 맡긴다
+    if (horizontal && (scrollableX(e.target) || e.target.closest?.('.deck-stage'))) return;
+    const d = horizontal ? e.deltaX : e.deltaY;
+    if (scrollableAncestor(e.target, Math.sign(d))) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (now < lockUntil) {
+      acc = 0;
+      // 카드를 넘긴 뒤 트랙패드 관성이 이어지는 동안은 잠금을 늘려, 한 번 쓸어 넘기면 한 장만 넘어가게
+      if (stepped) lockUntil = Math.max(lockUntil, now + 200);
+      return;
+    }
+    acc += d;
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => (acc = 0), 220);
+    if (Math.abs(acc) > 55) {
+      fire(Math.sign(acc), 1500);
+      acc = 0;
+    }
+  };
+  let wheelOn = false;
+  function setFilm(on) {
+    if (on === wheelOn) return;
+    wheelOn = on;
+    if (on) addEventListener('wheel', onWheel, { passive: false });
+    else removeEventListener('wheel', onWheel, { passive: false });
+  }
 
   let sx = 0;
   let sy = 0;
@@ -291,4 +296,6 @@ export function createInput({ next, prev, first, last, isBlocked, onKey, onPull,
       last();
     }
   });
+
+  return { setFilm };
 }

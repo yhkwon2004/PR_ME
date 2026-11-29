@@ -6,6 +6,7 @@ import { ORGS, WALL } from '../data/orgs.js';
 import { projectCard, awardCard, pressCard, orgMark, deckInfo, deckAwardInfo, deckPressInfo, deckAllCard, deckAllInfo, sep } from '../pages/site.js';
 import { PRESS } from '../data/press.js';
 import { renderBeats, bindBeats } from './beats.js';
+import { onResize, onFontsLoaded } from '../core/schedule.js';
 
 // 빈 선택자에 대한 GSAP 경고를 피한다
 const has = (t) => t && (t.length === undefined || t.length > 0);
@@ -949,7 +950,7 @@ function deckReel(el, reducedMotion, edge) {
     } else if (!edgeRelease(e2, v)) release(dx, k0, v);
     setTimeout(() => (dragged = false), 0);
   });
-  addEventListener('resize', layout);
+  onResize(layout);
 
   set(0, { animate: false });
 
@@ -1038,8 +1039,8 @@ function bindReel(el, reducedMotion, onReelFocus, onCard, edge) {
   // 창 크기가 바뀌거나 글꼴 조각이 새로 도착하면 다시 잰다(보이는 덱만 — 숨은 장면은 들어설 때).
   // 한글 글꼴은 조각으로 나뉘어 늦게 오는 조각이 있어(fonts.ready는 한 번만 끝난다) 도착할 때마다
   const refit = () => ((fitW = -1), el.hidden || fit());
-  addEventListener('resize', refit);
-  document.fonts?.addEventListener?.('loadingdone', refit);
+  onResize(refit);
+  onFontsLoaded(refit);
   // 덱 아래 설명: 나가는 줄은 위로 사라지고, 새 줄이 아래에서 한 줄씩 올라온다
   const showInfo = (dir) => {
     const tpl = tpls[reel.focus];
@@ -1182,7 +1183,7 @@ export function createPanels(root, scenes, { onReplay, reducedMotion, onReelFocu
     if (sheet) {
       const end = () => sheet.classList.toggle('is-end', sheet.scrollTop + sheet.clientHeight >= sheet.scrollHeight - 4);
       sheet.addEventListener('scroll', end, { passive: true });
-      addEventListener('resize', end);
+      onResize(end);
     }
     return el;
   });
@@ -1437,7 +1438,7 @@ export function createPanels(root, scenes, { onReplay, reducedMotion, onReelFocu
     if (reducedMotion) creditsTl.add(showCard, 0.5);
     else flow(lead * D);
   }
-  addEventListener('resize', () => creditsCtl?.fit());
+  onResize(() => creditsCtl?.fit());
 
   // 크레딧 위에서의 휠 · 손가락은 장면 넘김 대신 크레딧을 움직인다
   {
@@ -1515,7 +1516,7 @@ export function createPanels(root, scenes, { onReplay, reducedMotion, onReelFocu
     const h = Math.max(0, ...[...loopEl.querySelectorAll('.ln-card')].map((c) => c.offsetHeight));
     if (h) loopEl.style.setProperty('--ch', `${h}px`);
   }
-  addEventListener('resize', fitLoop);
+  onResize(fitLoop);
   function setLoopCenter(x, y) {
     if (!loopEl) return;
     loopEl.style.setProperty('--lx', `${x.toFixed(1)}px`);

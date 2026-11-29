@@ -340,8 +340,18 @@ body.page-open .hud-bottom,
 body.page-open #stage,
 body.page-open .scrim,
 body.page-open .letterbox,
-body.page-open .title-card {
+body.page-open .title-card,
+body.page-open #gl,
+body.page-open .ambient {
   visibility: hidden;
+}
+/* 페이지가 필름을 덮는 동안: 가려진 필름 층(HUD의 녹화 점 · 소리 막대 · 휠 안내, 흐르는 배경 사진, 장면 안의 고리)의
+   끝없는 움직임을 멈춘다 — 보이지 않는데도 그림마다 스타일을 다시 계산하던 것. 닫으면 멈춘 자리에서 이어 간다 */
+body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top),
+body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *,
+body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::before,
+body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
+  animation-play-state: paused !important;
 }
 .page {
   position: fixed;
@@ -677,23 +687,20 @@ body.page-open .title-card {
   width: 1px;
   height: 54px;
   background: linear-gradient(var(--fg), transparent);
+  transform-origin: 50% 0;
   animation: scrollcue 1.8s var(--ease) infinite;
 }
+/* 위에서 자라 내려왔다가 아래 끝으로 줄어든다 — 기준점(transform-origin)을 바꾸는 대신 줄어드는 만큼 아래로 옮겨(translateY)
+   같은 모습을 변형만으로: 합성 단계에서 돌아 그림마다 스타일을 다시 계산하지 않는다 */
 @keyframes scrollcue {
   0% {
-    transform: scaleY(0);
-    transform-origin: top;
+    transform: translateY(0) scaleY(0);
   }
   50% {
-    transform: scaleY(1);
-    transform-origin: top;
-  }
-  51% {
-    transform-origin: bottom;
+    transform: translateY(0) scaleY(1);
   }
   100% {
-    transform: scaleY(0);
-    transform-origin: bottom;
+    transform: translateY(100%) scaleY(0);
   }
 }
 .d-intro {
@@ -2107,4 +2114,131 @@ body.page-open .title-card {
 .chips button sup {
   font-family: var(--mono);
   font-weight: 400;
+}
+
+/* ── 매끄러움(성능) ─────────────────────── */
+/* 상세 첫 사진(가장 큰 그림)은 받는 대로 바로 — 0에서 서서히 나타나면 그만큼 늦게 보인다(히어로의 확대 움직임은 그대로) */
+.page .d-hero-media img[fetchpriority='high'] {
+  opacity: 1;
+}
+
+/* 페이지 ↔ 페이지 전환(뷰 전환, site.js morph): 옛 페이지는 옅어지고 새 페이지가 살짝 떠오르며 겹쳐 들어온다(0.3초).
+   전환 중에도 아래 새 페이지를 누를 수 있게(누른 링크를 버리지 않는다) */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root) {
+  animation: 0.22s cubic-bezier(0.4, 0, 1, 1) both vt-out;
+}
+::view-transition-new(root) {
+  animation: 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both vt-in;
+}
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* 읽은 만큼 차는 막대: 스크롤에 묶인 애니메이션(메인 스레드가 바빠도 스크롤과 함께 찬다) — 안 되는 브라우저는 site.js가 --sp로 */
+#page {
+  scroll-timeline: --pg block;
+}
+@supports (animation-timeline: --pg) {
+  .pg-progress {
+    animation: pg-read linear both;
+    animation-timeline: --pg;
+  }
+}
+@keyframes pg-read {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* 화면 아래쪽 구획은 가까워질 때 그린다(content-visibility) — 페이지를 열 때 배치 · 그리기를 앞부분만. 크기는 미리 어림하고
+   (auto: 한 번 그린 뒤에는 그 크기를 기억한다), 그림자 · 들림이 잘리지 않게 그리기 경계를 넉넉히. 기술 노트(TECH NOTES)는 늘 그린다.
+   #자리로 옮기거나 뒤로 가기로 돌아올 때는 잠깐 모두 그려 정확히 잰다(.cv-off, site.js renderAll) */
+@supports (content-visibility: auto) {
+  .pg-detail :is(.d-awards, .d-videos, .d-gallery, .d-press, .d-links, .d-next),
+  .pg-detail .d-story .st-row {
+    content-visibility: auto;
+  }
+  /* 수상 칸은 옆으로 넘치는 겹친 상장을 칸 끝에서 자른다(overflow-x: clip) — 그 경계는 그대로 둔다 */
+  .pg-detail :is(.d-videos, .d-gallery, .d-press, .d-links, .d-next),
+  .pg-detail .d-story .st-row {
+    overflow-clip-margin: 48px;
+  }
+  /* 어림 크기는 내용 상자(안쪽 여백 제외)의 높이 — 실제 페이지들에서 잰 가운데 값 */
+  .pg-detail .d-story .st-row {
+    contain-intrinsic-size: auto 215px;
+  }
+  .pg-detail .d-awards {
+    contain-intrinsic-size: auto 485px;
+  }
+  .pg-detail .d-videos {
+    contain-intrinsic-size: auto 720px;
+  }
+  .pg-detail .d-gallery {
+    contain-intrinsic-size: auto 950px;
+  }
+  .pg-detail .d-press {
+    contain-intrinsic-size: auto 132px;
+  }
+  .pg-detail .d-links {
+    contain-intrinsic-size: auto 80px;
+  }
+  .pg-detail .d-next {
+    contain-intrinsic-size: auto 73vh;
+  }
+}
+@supports (content-visibility: auto) {
+  @media (max-width: 820px) {
+    .pg-detail .d-awards {
+      contain-intrinsic-size: auto 420px;
+    }
+    .pg-detail .d-videos {
+      contain-intrinsic-size: auto 70vw;
+    }
+    .pg-detail .d-links {
+      contain-intrinsic-size: auto 132px;
+    }
+    .pg-detail .d-next {
+      contain-intrinsic-size: auto 55vh;
+    }
+  }
+}
+/* 아카이브 · 수상 카드: 카드 그림자 · 겹친 상장이 칸 밖으로 나오므로 그리기 경계를 넓힐 수 있는 브라우저에서만 */
+@supports (content-visibility: auto) and (overflow-clip-margin: padding-box 1px) {
+  .works-grid .w-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(var(--cw) * 1.22);
+    overflow-clip-margin: 72px;
+  }
+  .aw-grid .aw-cell {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 540px;
+    overflow-clip-margin: 64px;
+  }
+  @media (max-width: 820px) {
+    .aw-grid .aw-cell {
+      contain-intrinsic-size: auto 434px;
+    }
+  }
+}
+.page.cv-off * {
+  content-visibility: visible !important;
+}
+@media print {
+  .page * {
+    content-visibility: visible !important;
+  }
 }

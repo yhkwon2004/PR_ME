@@ -1,0 +1,73 @@
+{
+  "items": [
+    {
+      "title": "End-to-End 실시간 조향 제어 루프",
+      "en": "A Real-Time End-to-End Steering Loop with an Injected Simulator Client and Model",
+      "lead": "test.py의 Road 클래스가 하던 흐름 — 시뮬레이터 접속, API 제어 모드, 프레임마다 화면 수신과 한 장짜리 추론, 가속은 고정한 채 조향만 전달 — 을 drive() 함수로 다시 썼습니다. 클라이언트와 조향 모델을 인자로 주입해, 같은 루프를 airsim 대신 Mock 클라이언트와 모델 대역으로 돌려 호출 순서와 명령 불변식을 검사합니다.",
+      "require": [
+        "시뮬레이터 클라이언트 `client` — AirSim `CarClient`의 `confirmConnection` · `enableApiControl` · `simGetImages` · `setCarControls` · `simGetCollisionInfo`",
+        "조향 모델 $f_{θ}$ — 프레임 1장짜리 배치를 받아 출력의 첫 값 $[·]_1$을 조향으로 읽음 (원 프로젝트: `model-010.keras`, 구조 · 입력 크기는 자료에 없음)",
+        "비압축 이미지 요청 $q$, 최대 프레임 수 $K$, 가속 $a = 0.3$, 브레이크 $β = 0$; 명령 $u$ = (throttle, steering, brake)"
+      ],
+      "ensure": [
+        "조향 열 $δ_0, …, δ_{n−1}$ ($n ≤ K$)과 충돌 여부 $c ∈ \\{0, 1\\}$; $c = 0$이면 $n = K$",
+        "불변식: 보낸 주행 명령 $u_0, …, u_{n−1}$은 모두 throttle $= a$, brake $= β$, $|δ_k| ≤ 1$ — steering만 프레임마다 다시 계산하고, NaN 출력은 보내지 않음",
+        "반환하면 추론 횟수 = 프레임 수 $n$ (1/1 배치 한 번씩); 반환 · 예외 어느 쪽이든 마지막 명령은 안전 정지 1개",
+        "프레임당 비용: 화면 수신 $O(h w n_c)$ + 추론 1회 — 버퍼 복원(`frombuffer` · `reshape`)은 복사 없는 view"
+      ],
+      "eqs": [
+        { "m": "$I_k = reshape(b_k; h, w, n_c)$,  $n_c = |b_k| / (h · w)$", "label": "프레임 복원" },
+        { "m": "$δ_k = clip([f_{θ}(I_k)]_1, −1, 1)$,  $u_k = (a, δ_k, β) = (0.3, δ_k, 0)$", "label": "조향 명령" }
+      ],
+      "lines": [
+        { "t": "**procedure** Drive(`client`, $f_{θ}$, $q$, $K$)", "i": 0, "c": "test.py 제어 흐름을 다시 씀" },
+        { "t": "`client.confirmConnection()`", "i": 1, "c": "연결 확인" },
+        { "t": "`client.enableApiControl(True)`", "i": 1, "c": "HUD ‘Control Mode: API’" },
+        { "t": "$u$ ← CarControls(throttle $= a$, brake $= β$)", "i": 1, "c": "$a = 0.3$, $β = 0$ 고정" },
+        { "t": "**for** $k ← 0$ **to** $K − 1$ **do**", "i": 1 },
+        { "t": "$r$ ← `client.simGetImages([q])[0]`", "i": 2, "c": "화면 수신 `get_screen_rgb`" },
+        { "t": "$I_k$ ← reshape($b_k$; $h$, $w$, $n_c$)", "i": 2, "c": "$b_k$ = `r.image_data_uint8`, 식 (1)" },
+        { "t": "$δ_k$ ← clip($[f_{θ}(I_k)]_1$, −1, 1)", "i": 2, "c": "1/1 배치 추론 한 번, 식 (2)" },
+        { "t": "**if** $δ_k$ = NaN **then** 예외", "i": 2, "c": "clip은 NaN을 거르지 못함 — 보내지 않음" },
+        { "t": "$u$.steering ← $δ_k$;  `client.setCarControls(u)`", "i": 2, "c": "조향만 갱신" },
+        { "t": "**if** `client.simGetCollisionInfo().has_collided` **then**", "i": 2 },
+        { "t": "**return** $(δ_0, …, δ_k)$, $c = 1$", "i": 3, "c": "충돌 → 중단" },
+        { "t": "**return** $(δ_0, …, δ_{K−1})$, $c = 0$", "i": 1 },
+        { "t": "**finally** CarControls(throttle $= 0$, brake $= 1$) 전송", "i": 1, "c": "반환 · 예외 모두 — 안전 정지(이 구현)" }
+      ],
+      "code": { "file": "drive_loop.py", "region": "loop", "title": "get_screen_rgb() · drive() — 버퍼 복원, 1/1 배치 추론, 조향만 갱신" },
+      "run": { "file": "drive_loop.py", "section": "loop", "title": "Mock 클라이언트 · 모델 대역으로 돌린 루프 — 호출 순서, 프레임별 명령, 불변식 검사" },
+      "note": "Mock · 예시 값 · 합성 데이터 — airsim 패키지와 원 모델(model-010.keras)은 쓰지 않았습니다. AirSim Python API의 이름을 그대로 쓴 FakeCarClient(합성 도로 · 운동학적 자전거 모델 차량)와, 화면 속 도로 중심이 화면 가운데서 벗어난 정도로 조향을 내는 모델 대역(LaneCentreMock)으로 실행했으며, 모델 대역은 원 Keras 모델의 구조가 아닙니다(구조 · 입력 크기 · 전처리는 자료에 없음). 출력 첫 값을 조향으로 읽기, [−1, 1] 클립과 NaN 거부, 충돌 시 중단, 종료 시 안전 정지는 이 구현의 선택이고, K = 450 프레임 · 화면 40×64 · 도로 모양은 예시 값입니다. 결과의 e_k는 Mock이 잰 도로 중심 횡오차(오른쪽 +)입니다."
+    },
+    {
+      "title": "충돌 평가 프로토콜",
+      "en": "An N-Episode Collision-Count Evaluation Protocol",
+      "lead": "페이지의 평가 기준 — 안정적 주행 환경에서 10회 동작시켜 충돌 횟수를 센다 — 을 절차로 적었습니다. 주행마다 reset()으로 시작 조건을 되돌린 뒤 Algorithm 1을 한 번씩 불러(reset 뒤 꺼진 API 제어는 Algorithm 1이 다시 켭니다), 앞 주행의 상태가 다음 주행으로 넘어가지 않게 합니다.",
+      "require": [
+        "클라이언트 `client` (`reset()` 포함), 조향 모델 $f_{θ}$, 이미지 요청 $q$",
+        "주행 횟수 $N = 10$, 주행당 최대 프레임 $K$",
+        "$χ_{j,k} ∈ \\{0, 1\\}$: 주행 $j$의 프레임 $k$ 명령 뒤 `has_collided` ($0 ≤ k < n_j$)"
+      ],
+      "ensure": [
+        "충돌 횟수 $C ∈ \\{0, 1, …, N\\}$, 주행별 충돌 $c_j ∈ \\{0, 1\\}$와 프레임 수 $n_j ≤ K$",
+        "$c_j = 0$이면 $n_j = K$ (끝까지 주행), $c_j = 1$이면 $n_j$번째 프레임에서 충돌이 보고되어 멈춤",
+        "Algorithm 1을 정확히 $N$번, 매번 `reset()` 바로 뒤에 호출 — 전체 프레임 $∑_j n_j ≤ N K$"
+      ],
+      "eqs": [
+        { "m": "$C = ∑_{j=1}^{N} c_j$,  $c_j = max_k χ_{j,k}$ ($0 ≤ k < n_j$),  $N = 10$", "label": "충돌 횟수" }
+      ],
+      "lines": [
+        { "t": "**procedure** EvaluateCollisions(`client`, $f_{θ}$, $q$, $N$, $K$)", "i": 0, "c": "평가 기준: 10회 동작 중 충돌 횟수" },
+        { "t": "**for** $j ← 1$ **to** $N$ **do**", "i": 1 },
+        { "t": "`client.reset()`", "i": 2, "c": "시작 조건으로 — API 제어는 꺼짐" },
+        { "t": "$(δ, c_j)$ ← Drive(`client`, $f_{θ}$, $q$, $K$)", "i": 2, "c": "Algorithm 1 — API 제어를 다시 켬" },
+        { "t": "$n_j ← |δ|$", "i": 2, "c": "$n_j ≤ K$" },
+        { "t": "$C ← ∑_{j=1}^{N} c_j$", "i": 1, "c": "식 (3)" },
+        { "t": "**return** $C$, $(c_1, …, c_N)$, $(n_1, …, n_N)$", "i": 1, "c": "$0 ≤ C ≤ N$ 검사 뒤" }
+      ],
+      "code": { "file": "drive_loop.py", "region": "protocol", "title": "evaluate_collisions() — 주행마다 reset() 뒤 Algorithm 1, 충돌 수 C" },
+      "run": { "file": "drive_loop.py", "section": "protocol", "title": "Mock 정책 두 개로 절차만 시연 — 원 프로젝트 결과 아님" },
+      "note": "Mock · 합성 데이터 — 실행 결과는 합성 도로에서 모델 대역(LaneCentreMock)과 직진 고정 대조군(조향 0)을 같은 시작 자세 10개로 돌려, 절차가 충돌을 제대로 세는지만 보인 것입니다. 원 프로젝트의 기록(충돌 약 3회 → 1회 이하)과는 무관합니다. 원 평가에서 충돌을 어떻게 판정했는지와 ‘안정적 주행 환경’의 조건은 자료에 없어, simGetCollisionInfo() 판정 · 주행 사이 reset() · 시작 자세 흔들림(횡오차 ±0.6 m, 방향 ±6°, seed 0)은 이 구현의 예시입니다."
+    }
+  ]
+}

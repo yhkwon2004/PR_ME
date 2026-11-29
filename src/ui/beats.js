@@ -2,6 +2,7 @@
 // 필름은 프로젝트에 집중한다: 01 소개(이 세 화면) → 02 프로젝트(드론 · 모빌리티 / 로봇 · AI / 창업 · 제품개발) → 03 보도 · 수상.
 // 성장 과정 · 보유 역량 · 미래 계획은 따로 떨어진 발표 자료(yhkwon2004/wku_portfolio)에서 다룬다.
 import gsap from 'gsap';
+import { onFontsLoaded } from '../core/schedule.js';
 import { profile } from '../content.js';
 import { projects, byId, FEATURED } from '../data/projects.js';
 import { AWARDS, TIER_LABEL } from '../data/awards.js';
@@ -476,7 +477,7 @@ export function bindBeats(el, reducedMotion, onBeat) {
     true
   );
   document.fonts?.ready.then(pin);
-  document.fonts?.addEventListener?.('loadingdone', pin);
+  onFontsLoaded(pin); // 글꼴 조각이 연달아 와도 그림마다 한 번
   const ctl = {
     get count() {
       return list.length;

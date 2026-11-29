@@ -602,7 +602,31 @@
   text-wrap: pretty;
 }
 
-/* 03 기술 풀이: 꼭지마다 제목 · 글 · 목록 · 그림 */
+/* 03 구조도: 시스템 전체 도식(SVG) — 그래프의 760px 상한 없이 본문 폭(약 1100px)까지 넓게. 휴대폰 세로 화면은 세로로 다시 그린
+   그림(data-sm)으로 바뀐다 */
+/* 구조도 구역은 이름을 위에 두고 그림이 본문 전체 폭(이름 칸 210px까지)을 쓴다 — 840px 내용 칸에서는 도식 글자가 9px대로 작아진다 */
+.dt-blocks > .db-b[data-k='arch'] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.dt-blocks > .db-b[data-k='arch'] .db-k {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 14px;
+}
+.dt-arch {
+  display: grid;
+  gap: 34px;
+}
+.dt-arch .dt-figure {
+  margin-top: 0;
+}
+.dt-figure.is-wide .dt-fig[data-kind='chart'] {
+  max-width: min(100%, var(--mw, 1100px));
+}
+/* 눕힌 휴대폰에서도 넓은 도식은 본문 폭 그대로 — 화면 높이에 맞춰 줄이면 글자가 8px 아래로 작아진다(화면보다 조금 길어도 넘겨 읽는다) */
+
+/* 04 기술 풀이: 꼭지마다 제목 · 글 · 목록 · 그림 */
 .dt-deep {
   display: grid;
   gap: 0;
@@ -914,4 +938,487 @@
   .dt-zoom {
     opacity: 1;
   }
+}
+
+/* ── 상세 · 슬라이드: 알고리즘 · 구현(ALGORITHM · CODE) ───────────────────
+   왼쪽: 학술지의 algorithm 환경처럼 — 밝은 종이 위 굵은 위 · 아래 선, 'Algorithm n' 머리, Input · Output, 번호 붙은 의사코드
+   (들여쓰기 · 굵은 예약어 · 기울인 수식 · 오른쪽 ▷ 주석), 그 아래 번호 붙은 식 (1) (2) …
+   오른쪽: 실제 코드(파일 탭 · 원래 줄 번호 · 구문 색 · 전체 코드 링크)와 그 코드를 실행한 결과. 좁은 화면은 위아래로 */
+.dt-algo,
+.sl-talgo {
+  --serif: 'STIX Two Text', 'Cambria', 'Times New Roman', 'Noto Serif', 'DejaVu Serif', serif;
+  --paper: #f6f1e8;
+  --p-ink: #1f1a15;
+  --p-mute: #6c5f53;
+}
+.dt-blocks > .db-b[data-k='algo'] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.dt-blocks > .db-b[data-k='algo'] .db-k {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 14px;
+}
+.dt-algo {
+  display: grid;
+  gap: 48px;
+}
+.al-item {
+  min-width: 0;
+}
+.al-lead {
+  max-width: 46em;
+  margin: 0 0 18px;
+  font-size: 16.5px;
+  line-height: 1.8;
+  color: var(--fg-2);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+/* 코드 칸은 한 줄 76자(12px 고정폭 ≈ 547px + 줄 번호)가 가로로 넘기지 않게 조금 더 넓게 */
+.al-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  gap: 22px;
+  align-items: start;
+}
+.dt-algo .al-pre {
+  font-size: 12px;
+}
+.al-grid.is-one {
+  grid-template-columns: minmax(0, 780px);
+}
+.al-a,
+.al-b {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+/* 알고리즘 상자 */
+.al-box {
+  padding: 0 18px 12px;
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--p-ink);
+  font-size: 15px;
+  line-height: 1.62;
+  text-align: left;
+}
+.al-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 12px 0 8px;
+  border-top: 2px solid var(--p-ink);
+  border-bottom: 1px solid var(--p-ink);
+}
+.al-no {
+  font-family: var(--serif);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.al-title {
+  font-weight: 700;
+  word-break: keep-all;
+}
+.al-en {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.92em;
+  color: var(--p-mute);
+}
+.al-io {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 0 7px;
+  border-bottom: 1px solid rgba(31, 26, 21, 0.25);
+}
+.al-io > div {
+  display: grid;
+  grid-template-columns: 4.4em minmax(0, 1fr);
+  gap: 8px;
+}
+.al-io dt {
+  font-family: var(--serif);
+  font-weight: 700;
+}
+.al-io dd {
+  display: grid;
+  margin: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.al-lines {
+  margin: 0;
+  padding: 8px 0 9px;
+  list-style: none;
+  border-bottom: 2px solid var(--p-ink);
+}
+.al-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.al-ln {
+  flex: 0 0 1.9em;
+  padding-top: 0.18em;
+  font-family: var(--mono);
+  font-size: 0.78em;
+  text-align: right;
+  color: var(--p-mute);
+}
+/* 글은 남은 폭을 먼저 쓰고(줄 번호만 홀로 남지 않게), 주석이 들어갈 자리가 모자라면 주석이 다음 줄 오른쪽으로 */
+.al-t {
+  flex: 1 1 0;
+  min-width: 58%;
+  padding-left: calc(var(--i) * 1.4em);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.al-c {
+  flex: 0 1 auto;
+  margin-left: auto;
+  font-size: 0.9em;
+  text-align: right;
+  color: var(--p-mute);
+  word-break: keep-all;
+}
+.al-kw {
+  font-family: var(--serif);
+  font-weight: 700;
+}
+.al-m {
+  font-family: var(--serif);
+  font-style: italic;
+  white-space: nowrap;
+}
+.al-m sub,
+.al-m sup {
+  font-size: 0.72em;
+  line-height: 0;
+}
+.al-c .al-m sub,
+.al-c .al-m sup {
+  font-size: 0.84em;
+}
+.al-box code,
+.al-eqs code {
+  padding: 0 0.25em;
+  border-radius: 3px;
+  background: rgba(31, 26, 21, 0.07);
+  font-family: var(--mono);
+  font-size: 0.84em;
+}
+/* 식: 알고리즘 | 코드 아래 항목 폭 가득 — 이름 | 가운데 수식 | 번호(두 칸 안에 두면 식이 250px 칸에서 중간에 꺾인다) */
+.al-item > .al-eqs {
+  margin-top: 14px;
+}
+.al-eqs {
+  display: grid;
+  gap: 6px;
+  padding: 11px 18px;
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--p-ink);
+}
+/* 이름 칸은 폭을 정해 두어(긴 식이 이름 칸을 밀어 겹치지 않게), 식은 남은 폭 가운데 — 길면 그 안에서 줄을 바꾼다 */
+.al-eq {
+  display: grid;
+  grid-template-columns: minmax(4.5em, 8.5em) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 14px;
+}
+.al-eq-l {
+  font-size: 13px;
+  color: var(--p-mute);
+  word-break: keep-all;
+}
+.al-eq-m {
+  font-size: 17px;
+  text-align: center;
+  white-space: normal;
+}
+.al-eq-no {
+  justify-self: end;
+  font-family: var(--serif);
+}
+/* 코드 · 실행 결과 */
+.al-code,
+.al-run {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #0b0f15;
+}
+.al-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #11161e;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.al-file {
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+.al-lang {
+  padding: 1px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+}
+.al-cmd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.al-full {
+  margin-left: auto;
+  color: var(--cyan, #7cc4ff);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.al-full:hover,
+.al-full:focus-visible {
+  text-decoration: underline;
+}
+.al-pre {
+  margin: 0;
+  padding: 10px 0 11px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 12.75px;
+  line-height: 1.62;
+  color: #d6dce6;
+  tab-size: 4;
+}
+.al-pre:focus-visible {
+  outline: 2px solid var(--cyan, #7cc4ff);
+  outline-offset: -2px;
+}
+.al-pre code {
+  display: block;
+  min-width: max-content;
+  font: inherit;
+}
+.al-row {
+  display: grid;
+  grid-template-columns: 3.3em max-content;
+}
+.al-lno {
+  padding-right: 1.1em;
+  text-align: right;
+  color: #56606e;
+  user-select: none;
+}
+.al-src {
+  padding-right: 16px;
+  white-space: pre;
+}
+.al-run {
+  background: #080b10;
+}
+.al-run .al-row {
+  grid-template-columns: max-content;
+  padding-left: 14px;
+}
+.al-run .al-pre {
+  color: #c9d3df;
+}
+.al-code figcaption,
+.al-run figcaption {
+  padding: 7px 12px 9px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  word-break: keep-all;
+}
+.tk-k {
+  color: #ff9a6a;
+}
+.tk-s {
+  color: #a8d8a0;
+}
+.tk-c {
+  color: #7c8696;
+  font-style: italic;
+}
+.tk-n {
+  color: #f0c47a;
+}
+.tk-f {
+  color: #86c8ff;
+}
+.tk-b,
+.tk-d {
+  color: #c7a6ff;
+}
+.al-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.al-note::before {
+  content: '※ ';
+}
+.al-foot {
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  word-break: keep-all;
+}
+@media (max-width: 1180px) {
+  .al-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .dt-algo {
+    gap: 38px;
+  }
+  .al-lead {
+    font-size: 15.5px;
+  }
+  .al-box {
+    padding: 0 12px 10px;
+    font-size: 14px;
+  }
+  .al-eqs {
+    padding: 10px 12px;
+  }
+  .al-eq {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+  .al-eq-l {
+    grid-column: 1 / -1;
+  }
+  .al-eq-m {
+    font-size: 15.5px;
+    text-align: left;
+  }
+  .al-pre {
+    font-size: 12px;
+  }
+  .al-tab {
+    font-size: 11.5px;
+  }
+}
+
+/* 이어진 프로젝트(PROJECT BRIEF 끝): 선행 · 후속 · 같은 기술 — 작은 카드, 넓으면 두 칸 */
+.db-rel {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.db-rel-a {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.25s, background-color 0.25s;
+}
+.db-rel-a:hover,
+.db-rel-a:focus-visible {
+  border-color: var(--line-2);
+  background: rgba(255, 255, 255, 0.03);
+}
+.db-rel-media {
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #0b0f16;
+}
+.db-rel-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.db-rel-t {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.db-rel-k {
+  flex-basis: 100%;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--cc, var(--orange));
+}
+.db-rel-t b {
+  font-size: 15.5px;
+  font-weight: 700;
+  word-break: keep-all;
+}
+.db-rel-y {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.db-rel-n {
+  flex-basis: 100%;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--fg-2);
+  word-break: keep-all;
+}
+.db-rel-go {
+  color: var(--muted);
+  transition: transform 0.25s, color 0.25s;
+}
+.db-rel-a:hover .db-rel-go {
+  transform: translateX(3px);
+  color: var(--fg);
+}
+
+/* 대표 사진이 없는 프로젝트: 빈 칸 대신 분야 이름(작품 카드의 글자 표지처럼) */
+.db-rel-media.is-type {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0));
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--muted);
+}
+/* 제목은 늘 한 줄을 다 쓴다(연도는 위 관계 줄에) — 카드마다 배치가 같게 */
+.db-rel-t b {
+  flex-basis: 100%;
 }

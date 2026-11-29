@@ -1,0 +1,115 @@
+{
+  "items": [
+    {
+      "title": "시간표 충돌 판정 — parseSchedule · TimeSlot",
+      "en": "Timetable Conflict Detection by Half-Open Interval Overlap",
+      "lead": "과목 시간표 문자열 'Tue 13:00-14:30, Thu 13:00-14:30'을 요일 · 시작 · 종료 시각의 TimeSlot 목록으로 풀고, 두 과목의 구간 쌍 가운데 같은 요일에서 겹치는 것이 하나라도 있으면 충돌로 봅니다. 문자열이 같은지가 아니라 구간이 겹치는지를 보므로, 1002와 1008처럼 30분만 겹치는 경우도 잡습니다.",
+      "require": [
+        "과목 $x$, $y$의 시간표 문자열 $σ_x$, $σ_y$ — 형식 `Day HH:MM-HH:MM[, …]`",
+        "요일 $d$ ∈ {`Mon`, …, `Sun`}, 시각 `00:00`–`23:59`"
+      ],
+      "ensure": [
+        "$S(x)$: TimeSlot 목록, 각 $s = (d, a, b)$는 자정부터 분 단위인 구간 $[a, b)$, $a < b$",
+        "$conflict(x, y)$ ∈ {참, 거짓} — 대칭: $conflict(x, y) = conflict(y, x)$",
+        "형식이 틀리거나 $a ≥ b$인 조각은 `ValueError`로 거부",
+        "시간 $O(|S(x)| · |S(y)|)$ — 과목 DB 8개는 모두 $|S| = 2$"
+      ],
+      "eqs": [
+        { "m": "$S(x) = ParseSchedule(σ_x) = [s_1, …, s_m]$,  $s_i = (d_i, a_i, b_i)$", "label": "TimeSlot 분해" },
+        { "m": "$s ⋈ s′ ⇔ d = d′ ∧ a < b′ ∧ a′ < b$", "label": "구간 겹침 · conflictsWith" },
+        { "m": "$conflict(x, y) ⇔ ∃ s ∈ S(x), s′ ∈ S(y) : s ⋈ s′$", "label": "과목 충돌 · isTimeConflict" }
+      ],
+      "lines": [
+        { "t": "**function** ParseSchedule($σ$)", "i": 0 },
+        { "t": "$S$ ← [ ]", "i": 1 },
+        { "t": "**for each** 조각 $p$ ∈ Split($σ$, `,`) **do**", "i": 1, "c": "앞뒤 공백은 걷어 냄" },
+        { "t": "$(d, h_1, m_1, h_2, m_2)$ ← $p$와 `Day HH:MM-HH:MM` 일치", "i": 2, "c": "불일치면 `ValueError`" },
+        { "t": "$a$ ← $60h_1 + m_1$;  $b$ ← $60h_2 + m_2$", "i": 2, "c": "자정부터 분" },
+        { "t": "**if** $a ≥ b$ **then** `ValueError`", "i": 2 },
+        { "t": "$S$ ← $S$ ∥ $(d, a, b)$", "i": 2 },
+        { "t": "**return** $S$", "i": 1, "c": "식 (1)" },
+        { "t": "**function** ConflictsWith($s$, $s′$)", "i": 0 },
+        { "t": "**return** $d = d′ ∧ a < b′ ∧ a′ < b$", "i": 1, "c": "식 (2) · $b = a′$이면 거짓 (예시 가정)" },
+        { "t": "**function** IsTimeConflict($σ_x$, $σ_y$)", "i": 0 },
+        { "t": "$T$ ← ParseSchedule($σ_y$)", "i": 1 },
+        { "t": "**for each** $s ∈$ ParseSchedule($σ_x$), $s′ ∈ T$ **do**", "i": 1 },
+        { "t": "**if** ConflictsWith($s$, $s′$) **then return** 참", "i": 2, "c": "첫 겹침에서 멈춤" },
+        { "t": "**return** 거짓", "i": 1, "c": "식 (3)" }
+      ],
+      "code": { "file": "registration.py", "region": "schedule", "title": "TimeSlot.conflicts_with · parse_schedule — 문자열을 분 단위 구간으로 풀고 겹침 판정" },
+      "run": { "file": "registration.py", "section": "conflict", "title": "과목 DB 8개의 시간표 파싱과 충돌 판정" },
+      "note": "과목 시간표 8개는 포트폴리오 스크린샷의 courses 표를 옮겨 적은 값이고, 1002 × 1007 · 1002 × 1008 충돌과 1003 × 1005 비충돌은 그 표로 확인한 검증 사례입니다. 끝 시각이 다음 시작 시각과 같으면 충돌이 아니라고 본 처리(반열린 구간)와 시각을 자정부터 분으로 바꾼 표현은 이 구현의 예시 가정입니다. 원본 클래스 다이어그램에는 TimeSlot이 Date형 startTime · endTime을, ScheduleUtils가 SimpleDateFormat형 TIME_FORMAT을 가진다는 것까지만 있습니다. 경계 시연의 Mon 09:00-10:30 × Mon 10:30-12:00은 합성 예시입니다."
+    },
+    {
+      "title": "평균 성적별 학점 상한 — getAverageGrade · getCurrentCredits",
+      "en": "Grade-Dependent Credit Cap",
+      "lead": "이수 완료(completed) 과목 성적의 평균이 4.0 이상이면 21학점, 미만이면 18학점까지 신청을 받습니다. 진행 중(in_progress) 과목은 성적이 비어 있어 평균에서 빠지고, 이번 학기 신청 학점의 합에만 들어갑니다.",
+      "require": [
+        "학생 $u$, 학기 $k$, 과목 학점 $cr(c)$",
+        "수강 기록 $E$: 행 $(u, c, g, k, st)$, 상태 $st$ ∈ {`completed`, `in_progress`}",
+        "`in_progress` 행의 성적 $g$는 NULL"
+      ],
+      "ensure": [
+        "평균 성적 $ḡ_u$, 학점 상한 $L(u)$ ∈ {18, 21}, 이번 학기 학점 합 $cur_{u,k}$",
+        "$ḡ_u$는 `completed` 행만 사용 — 예시 학생 $ḡ_u$ = 11.5 / 3 = 3.83 → $L(u)$ = 18",
+        "경계 $ḡ_u$ = 4.0은 21학점 쪽"
+      ],
+      "eqs": [
+        { "m": "$K_u$ = [ $g$ : $(u, ·, g, ·,$ `completed`$) ∈ E$ ],  $ḡ_u = (∑ K_u) / |K_u|$", "label": "평균 성적" },
+        { "m": "$L(u) = 21$  ($ḡ_u ≥ 4.0$),  $L(u) = 18$  ($ḡ_u < 4.0$)", "label": "학점 상한" },
+        { "m": "$P_{u,k}$ = [ $c$ : $(u, c, ·, k,$ `in_progress`$) ∈ E$ ],  $cur_{u,k} = ∑ [ cr(c) : c ∈ P_{u,k} ]$", "label": "이번 학기 신청 학점" }
+      ],
+      "lines": [
+        { "t": "**function** GetAverageGrade($u$)", "i": 0, "c": "`average_grade()`" },
+        { "t": "$K_u$ ← [$g$ : $(u, ·, g, ·,$ `completed`$) ∈ E$]", "i": 1, "c": "in_progress는 성적 NULL → 제외" },
+        { "t": "**if** $K_u = ∅$ **then return** 0.0", "i": 1, "c": "이수 0과목 → 18학점 (예시 가정)" },
+        { "t": "**return** $(∑ K_u) / |K_u|$", "i": 1, "c": "식 (4)" },
+        { "t": "**function** CreditLimit($ḡ$)", "i": 0, "c": "`credit_limit()`" },
+        { "t": "**if** $ḡ ≥ 4.0$ **then return** 21", "i": 1, "c": "식 (5) · 경계 4.0은 21" },
+        { "t": "**return** 18", "i": 1 },
+        { "t": "**function** GetCurrentCredits($u$, $k$)", "i": 0, "c": "`current_credits()`" },
+        { "t": "$P_{u,k}$ ← [$c$ : $(u, c, ·, k,$ `in_progress`$) ∈ E$]", "i": 1, "c": "같은 학기만 (예시 가정)" },
+        { "t": "**return** $∑ [ cr(c) : c ∈ P_{u,k} ]$", "i": 1, "c": "식 (6)" }
+      ],
+      "code": { "file": "registration.py", "region": "credit", "title": "average_grade · credit_limit · current_credits — 식 (4)–(6)" },
+      "run": { "file": "registration.py", "section": "credit cap", "title": "예시 학생 평균 3.83 → 18학점, 합성 학생으로 본 18 · 21학점 경계" },
+      "note": "기준 4.0과 21 · 18학점은 TECH NOTES 값이고, 평균 3.83은 스크린샷의 이수 완료 성적 4.0 · 4.5 · 3.0으로 다시 계산한 값입니다. 예시 과목은 모두 3학점이라 단순 평균과 학점 가중 평균이 같습니다. 학생 B · C와 과목 X1–X8 · P1–P2는 상한 경계를 보이려고 만든 합성 데이터입니다. 이수 완료 과목이 없을 때 평균을 0.0(→ 18학점)으로 두는 처리와, 같은 학기의 in_progress만 더하는 합산 범위는 원본 기록이 없어 정한 예시 가정입니다."
+    },
+    {
+      "title": "수강신청 검증 — enrollStudent",
+      "en": "Rule-Gated Enrollment: Duplicate, Conflict and Credit Checks",
+      "lead": "신청 하나를 중복 신청 · 시간표 충돌 · 학점 상한 세 관문에 통과시키고, 모두 통과한 신청만 in_progress로 기록합니다. 이 구현은 검사와 기록을 lock 하나로 묶어, 동시에 들어온 신청이 같은 남은 학점을 두 번 쓰지 못하게 합니다.",
+      "require": [
+        "학생 $u$, 신청 과목 $c$, 학기 $k$ — Java `enrollStudent(String, String, int)`",
+        "과목 DB $C$ (시간표 $σ_c$, 학점 $cr(c)$), 수강 기록 $E$"
+      ],
+      "ensure": [
+        "판정 ∈ {승인, 중복 신청, 시간표 충돌, 학점 상한} — 거절이면 첫 거절 이유 하나",
+        "승인이면 $E$ ← $E$ ∪ {$(u, c,$ NULL$, k,$ `in_progress`$)$}, 거절이면 $E$ 그대로",
+        "불변식: 처음 $E$에서 성립하고 $E$가 이 절차로만 바뀌면, $P_{u,k}$의 과목끼리 겹치지 않고 $cur_{u,k} ≤ L(u)$",
+        "시간 $O(|E| + |P_{u,k}| · s^2)$, $s$ = 과목당 TimeSlot 수"
+      ],
+      "eqs": [
+        { "m": "$D_u = \\{ c′ : (u, c′, ·, ·, ·) ∈ E \\}$", "label": "중복 판정 집합" },
+        { "m": "$Admit(u, c, k) ⇔ c ∉ D_u ∧ (∀ p ∈ P_{u,k} : ¬conflict(c, p)) ∧ cur_{u,k} + cr(c) ≤ L(u)$", "label": "승인 조건" }
+      ],
+      "lines": [
+        { "t": "**function** AvailableCourses($u$)", "i": 0, "c": "신청 화면 목록" },
+        { "t": "**return** [$c ∈ C$ : $(u, c, ·, ·,$ `completed`$) ∉ E$]", "i": 1, "c": "이수 완료 과목은 빠짐" },
+        { "t": "**procedure** EnrollStudent($u$, $c$, $k$)", "i": 0 },
+        { "t": "**with** `lock` **do**", "i": 1, "c": "검사 ~ 기록이 한 임계 구역 (예시 설계)" },
+        { "t": "**if** $c ∈ D_u$ **then return** 중복 신청", "i": 2, "c": "IsCourseEnrolled · 식 (7)" },
+        { "t": "**for each** $p ∈ P_{u,k}$ **do**", "i": 2, "c": "GetEnrolledCourses($u$, $k$)" },
+        { "t": "**if** IsTimeConflict($σ_c$, $σ_p$) **then return** 시간표 충돌($p$)", "i": 3, "c": "Algorithm 1" },
+        { "t": "$L$ ← CreditLimit(GetAverageGrade($u$))", "i": 2, "c": "Algorithm 2 · 식 (4) · (5)" },
+        { "t": "$cur$ ← GetCurrentCredits($u$, $k$)", "i": 2, "c": "식 (6)" },
+        { "t": "**if** $cur + cr(c) > L$ **then return** 학점 상한", "i": 2, "c": "식 (8)의 셋째 항이 거짓" },
+        { "t": "$E$ ← $E$ ∪ {$(u, c,$ NULL$, k,$ `in_progress`$)$}", "i": 2, "c": "AddEnrollment" },
+        { "t": "**return** 승인", "i": 2 }
+      ],
+      "code": { "file": "registration.py", "region": "enroll", "title": "EnrollmentService.enroll_student — 세 관문을 지난 신청만 in_progress로 기록" },
+      "run": { "file": "registration.py", "section": "enroll", "title": "예시 학생의 1학기 신청 다섯 건" },
+      "note": "세 규칙과 in_progress 기록은 TECH NOTES 내용이고, 메서드 이름(enrollStudent · isCourseEnrolled · isScheduleConflict · getEnrolledCourses · getCurrentCredits · addEnrollment)은 원본 클래스 다이어그램에서 가져왔습니다. 신청 목록에서 이수 완료 과목이 빠지는 것은 스크린샷에서 본 동작입니다. 검사 순서(중복 → 충돌 → 상한)와 첫 거절 이유만 돌려주는 방식, completed 기록도 중복으로 보는 범위, lock으로 검사와 기록을 묶는 방식은 원본 기록이 없어 정한 예시 가정입니다. 예시 학생의 기록은 스크린샷 DB를 옮겨 적었고(학번은 'A'로 바꿈), 신청 순서는 예시입니다."
+    }
+  ]
+}

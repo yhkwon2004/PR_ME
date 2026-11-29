@@ -48,6 +48,11 @@ export function createAudio({ makeContext } = {}) {
   let noise = null; // 장면 전환 바람 소리용 잡음
   let chord = 0; // 장면 전환 종소리가 쓰는 화음 번호
   const stateListeners = new Set();
+  // 필름이 들리지 않는 까닭('page' — 페이지가 덮음 · 'hidden' — 탭이 가려짐): 하나라도 있으면 오디오 처리(잔향 · 메아리)를 재운다.
+  // 소리 켜짐(on)과는 따로 — 까닭이 모두 사라지면 소리가 켜져 있을 때만 다시 깨운다
+  const held = new Set();
+  let offT = 0;
+  let waking = false;
 
   function init() {
     if (ctx) return;
@@ -240,23 +245,47 @@ export function createAudio({ makeContext } = {}) {
     src.stop(t + Math.min(duration, 1.5));
   }
 
+  const asleep = () => ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted');
+  function sleep() {
+    if (ctx?.state === 'running' && ctx.suspend) ctx.suspend().catch(() => {});
+  }
+  function wakeUp() {
+    if (!asleep() || !ctx.resume) return;
+    ctx.resume().catch(() => {});
+    if (waking) return;
+    waking = true;
+    // 사용자 동작 없이 켜졌다면(상세 페이지에서 뒤로 가기 등) 다음 클릭 · 키 입력에 깨운다
+    // 소리 버튼 · 안내를 누른 경우는 그 버튼이 직접 처리한다(깨우기와 토글이 한 번에 겹쳐 꺼지지 않게)
+    const wake = (e) => {
+      if (e.target?.closest?.('#btn-sound, #sound-hint')) return;
+      ['pointerdown', 'keydown', 'touchend'].forEach((t) => removeEventListener(t, wake, true));
+      waking = false;
+      if (on && !held.size && asleep()) ctx.resume().catch(() => {});
+    };
+    ['pointerdown', 'keydown', 'touchend'].forEach((t) => addEventListener(t, wake, true));
+  }
+
   function set(v) {
     on = v;
     if (on) init();
     if (!ctx) return;
-    if (on && ctx.state === 'suspended' && ctx.resume) {
-      ctx.resume();
-      // 사용자 동작 없이 켜졌다면(상세 페이지에서 뒤로 가기 등) 다음 클릭 · 키 입력에 깨운다
-      // 소리 버튼 · 안내를 누른 경우는 그 버튼이 직접 처리한다(깨우기와 토글이 한 번에 겹쳐 꺼지지 않게)
-      const wake = (e) => {
-        if (e.target?.closest?.('#btn-sound, #sound-hint')) return;
-        ['pointerdown', 'keydown', 'touchend'].forEach((t) => removeEventListener(t, wake, true));
-        if (on) ctx.resume();
-      };
-      ['pointerdown', 'keydown', 'touchend'].forEach((t) => addEventListener(t, wake, true));
-    }
+    clearTimeout(offT);
+    if (on && !held.size) wakeUp();
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setTargetAtTime(on ? LEVEL : 0, ctx.currentTime, on ? 0.2 : 0.3);
+    // 끄면 소리가 다 잦아든 뒤(시간 상수 0.3초의 다섯 배쯤) 오디오 처리도 재운다 — 잔향 · 메아리가 소리 없이 계속 돌지 않게
+    if (!on) offT = setTimeout(() => !on && sleep(), 1600);
+  }
+
+  // why: 'page' · 'hidden' — v가 참이면 재우고, 까닭이 모두 사라지면 소리가 켜져 있을 때만 깨운다
+  function hold(why, v) {
+    if (v) held.add(why);
+    else held.delete(why);
+    if (!ctx) return;
+    if (held.size) {
+      clearTimeout(offT);
+      sleep();
+    } else if (on) wakeUp();
   }
 
   // 로딩 중 사용자가 화면을 누르면 그 순간에 오디오를 깨워 둔다(자동 진입 때 바로 소리가 나도록)
@@ -267,7 +296,7 @@ export function createAudio({ makeContext } = {}) {
 
   // 소리 버튼: 켜져 있는데 브라우저가 재워 두었다면 끄지 않고 깨운다
   function toggle() {
-    if (on && ctx && ctx.state !== 'running') {
+    if (on && ctx && ctx.state !== 'running' && !held.size) {
       ctx.resume();
       return;
     }
@@ -309,9 +338,10 @@ export function createAudio({ makeContext } = {}) {
     set,
     toggle,
     unlock,
-    // 실제로 소리가 나고 있는지(켜져 있고 브라우저가 깨워 둔 상태)
+    hold,
+    // 실제로 소리가 나고 있는지(켜져 있고 브라우저가 깨워 둔 상태) — 우리가 재워 둔 동안(hold)은 막힌 것으로 치지 않는다(소리 켜기 안내를 띄우지 않게)
     get running() {
-      return on && !!ctx && ctx.state === 'running';
+      return on && !!ctx && (ctx.state === 'running' || held.size > 0);
     },
     onState(f) {
       stateListeners.add(f);
