@@ -1816,8 +1816,9 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop, pr
       try {
         await loadSlides();
       } catch {
-        // 받지 못하면(연결 끊김 · 새 배포로 조각 이름이 바뀜) 프로젝트 페이지로 — 같은 내용이 있다
+        // 받지 못하면: 새 배포로 조각 이름이 바뀐 것이면 그 주소를 새로 연다. 연결이 끊겼으면 프로젝트 페이지로 — 같은 내용이 있다
         if (location.pathname !== at) return;
+        if (animate && navigator.onLine) return location.reload();
         history.replaceState(history.state, '', `/works/${route.id}`);
         route = { name: 'detail', id: route.id };
       }
@@ -1835,11 +1836,15 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop, pr
       if (location.pathname !== at) return;
       if (!ok && animate && navigator.onLine) return location.reload();
     }
-    // 용어집: 화면 모듈과 본문 데이터를 받은 뒤에 — 받는 사이 주소가 바뀌었으면 이 이동은 버린다(받지 못하면 다시 불러오기 안내)
+    // 용어집: 화면 모듈과 본문 데이터를 받은 뒤에 — 받는 사이 주소가 바뀌었으면 이 이동은 버린다(받지 못하면 상세처럼 새로 열고, 오프라인이면 다시 불러오기 안내)
     if (route.name === 'glossary' && !(glMod && glossaryReady())) {
       const at = location.pathname;
-      await warmGlossary().catch(() => {});
+      const ok = await warmGlossary().then(
+        () => true,
+        () => false
+      );
       if (location.pathname !== at) return;
+      if (!ok && animate && navigator.onLine) return location.reload();
     }
     if (lightbox.open) lightbox.close('history'); // 주소가 바뀌며 닫힌다(연 기록은 이미 뒤에 있다)
     // 없는 프로젝트 주소는 아카이브 주소로 바로잡는다
