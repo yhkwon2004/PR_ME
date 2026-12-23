@@ -7,15 +7,17 @@ const src = (f) => (f.startsWith('/') ? f : `/${f}`);
 const thumb = (f) => src(f).replace(/\.webp$/, '.thumb.webp');
 const variant = (f, v) => src(f).replace(/\.webp$/, `.${v}.webp`);
 
-// 1 대상 · 2 최우수상 · 3 우수상 · 4 장려상 · 5 그 밖의 수상(순위·입선 등)
+// 1 대상 · 2 최우수상 · 금상 · 3 우수상 · 4 장려상 · 5 그 밖의 수상(순위·입선 등)
 export function tierOf(text = '') {
   if (/대상/.test(text)) return 1;
-  if (/최우수/.test(text)) return 2;
+  if (/최우수|금상/.test(text)) return 2;
   if (/우수상/.test(text)) return 3;
   if (/장려/.test(text)) return 4;
   return 5;
 }
 export const TIER_LABEL = ['', '대상', '최우수상', '우수상', '장려상', '수상'];
+// 등급별로 셀 때의 이름 — 2등급에는 최우수상과 금상이 함께 있다
+export const TIER_GROUP = ['', '대상', '최우수 · 금상', '우수상', '장려상', '수상'];
 export const TIER_KEY = ['', 'grand', 'gold', 'silver', 'bronze', 'merit'];
 
 export const AWARDS = raw

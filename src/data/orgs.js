@@ -28,7 +28,8 @@ export const ORGS = {
   givingplus: { name: '기빙플러스', en: 'GIVING PLUS', logo: 'givingplus', r: 3.23 },
   kunsan: { name: '국립군산대학교', en: 'KUNSAN NATIONAL UNIVERSITY', logo: 'kunsan', r: 0.99, url: 'https://www.kunsan.ac.kr/' },
   jbsmes: { name: '전북지방중소벤처기업청', en: 'JEONBUK SMEs & STARTUPS', logo: 'gov', r: 1.03, lockup: true },
-  motie: { name: '산업통상자원부', en: 'MINISTRY OF TRADE, INDUSTRY & ENERGY', logo: 'gov', r: 1.03, lockup: true },
+  // 2025년 10월 산업통상자원부에서 이름이 바뀌었다 — 2024년 대회의 주최는 그때 이름으로 관계(rel)에 적는다
+  motie: { name: '산업통상부', en: 'MINISTRY OF TRADE, INDUSTRY & RESOURCES', logo: 'gov', r: 1.03, lockup: true },
   // 공식 로고 파일 없음 — 활자 표기
   jst: { name: 'JST 공유대학', en: 'JST SHARED UNIVERSITY', mark: 'JST' },
   gangneung: { name: '강릉시', en: 'GANGNEUNG CITY', mark: '강릉시' },
@@ -75,7 +76,7 @@ const MANUAL = {
     ['nrf', '우수상 · 이사장상'],
   ],
   'legal-ai-platform': [['gist', '창업아이디어 경진대회 장려상']],
-  'av-competition': [['motie', '주최 자율주행 경진대회 · 장려상']],
+  'av-competition': [['motie', '자율주행 경진대회 주최(당시 산업통상자원부) · 장려상']],
   'climate-dashboard': [['jst', 'Do-Dream 해커톤 최우수상 · JST 공유대학장상']],
   'ev-medical': [
     ['jbnu', '우수상 2회 · 공학교육혁신센터 · RIS 사업단'],
@@ -91,6 +92,10 @@ const MANUAL = {
   'peltier-cooler': [['ris', '장려상 · 사업단장상']],
   'iot-iv-pole': [
     ['wku', '캡스톤디자인 대상 · 총장상'],
+    ['motie', '청년 뉴턴 2026 최우수상 · 장관상'],
+    ['jbnu', '컨소시엄 창의적 종합설계 경진대회 금상'],
+    ['camtic', 'NEXT WAVE-UP 아이디어 리그 장려상'],
+    ['kiat', '청년 뉴턴 2026 공동 추진'],
     ['gicon', '글로벌 피우다 장려상 · 원장상'],
     ['ccei', '모두의창업'],
   ],
@@ -132,7 +137,7 @@ const ISSUER = [
   [/경남지식재산센터/, 'gnip'],
   [/예산군/, 'yesan'],
   [/GIST/, 'gist'],
-  [/산업통상자원부/, 'motie'],
+  [/산업통상(자원)?부/, 'motie'],
 ];
 
 // 한 상에 이어진 기관(수여자 먼저, 공동 주최 뒤)

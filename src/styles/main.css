@@ -2662,6 +2662,20 @@ body.is-started[data-scene='intro'] .hint {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px 14px;
   }
+  /* 정부 상징 + 기관 이름: 칸(약 80px)보다 긴 이름('전북지방중소벤처기업청')이 옆 로고를 덮었다 — 상징 아래에 이름을 두고 두 줄까지 */
+  .cb-logos .org-lockup {
+    flex-direction: column;
+    gap: 4px;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .cb-logos .org-lockup b {
+    font-size: 10.5px;
+    line-height: 1.2;
+    text-align: center;
+    word-break: break-all;
+    text-wrap: balance;
+  }
   .cb-logos .org-logo,
   .cb-logos .org-word {
     --ls: 0.68;

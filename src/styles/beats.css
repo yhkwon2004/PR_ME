@@ -1678,6 +1678,27 @@
     padding: 1px 7px;
     font-size: 11px;
   }
+  /* 윗줄과 같은 학교(소속 변경)는 학교 이름을 접어 한 줄로 — 연도 | 전공 | 상태. 학력이 넉 줄이어도 한 화면에 들어간다
+     (읽기 프로그램에는 학교 이름이 그대로 읽힌다) */
+  .rs-tl li.is-same {
+    grid-template-columns: 82px minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .rs-tl .is-same b {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rs-tl .is-same span {
+    grid-row: 1;
+  }
+  .rs-tl .is-same em {
+    grid-column: 3;
+    grid-row: 1;
+  }
   .rs-skills .rs-h a {
     display: inline-flex;
     align-items: center;

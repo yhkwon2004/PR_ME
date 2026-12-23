@@ -2,7 +2,7 @@ import gsap from 'gsap';
 import { projects, byId, CATEGORIES, categoryOf, FEATURED, ALIAS } from '../data/projects.js';
 import { profile, PILLARS } from '../content.js';
 import { ORGS, WALL, ORG_INDEX, orgsOf, awardOrgs } from '../data/orgs.js';
-import { AWARDS, awardsOf, bestOf, TIER_KEY } from '../data/awards.js';
+import { AWARDS, awardsOf, bestOf, TIER_GROUP, TIER_KEY } from '../data/awards.js';
 import { HISTORY, HISTORY_YEARS, historyItem } from '../data/history.js';
 import { PRESS, STORIES, OUTLETS, storiesOf } from '../data/press.js';
 import { DOMAIN_SKILLS, SKILLS, CERTS, SKILL_COUNT } from '../data/skills.js';
@@ -273,7 +273,7 @@ function certSheet(a, { sizes = '220px' } = {}) {
   if (a.certs.length)
     return `<span class="sheet${a.certs.length > 1 ? ' is-stack' : ''}"><img src="${esc(a.certs[0].thumb)}" srcset="${esc(a.certs[0].sm)} 240w, ${esc(a.certs[0].thumb)} 480w, ${esc(a.certs[0].md)} 720w, ${esc(a.certs[0].src)} 1132w" sizes="${sizes}" alt="${esc(a.contest)} 상장" width="1132" height="1600" loading="lazy" decoding="async" /></span>`;
   if (a.photo) return `<span class="sheet is-photo"><img class="ph-bg" src="${esc(a.photo.thumb)}" alt="" aria-hidden="true" loading="lazy" decoding="async" />${img(a.photo, { sizes })}</span>`;
-  return `<span class="sheet is-blank" aria-hidden="true">${LAUREL}<b>${esc(a.grade)}</b></span>`;
+  return `<span class="sheet is-blank" aria-hidden="true">${LAUREL}<b>${esc(a.grade)}</b><small>${esc(a.date.slice(0, 4))}</small></span>`;
 }
 
 // 상을 준 · 함께 연 기관의 로고(로고가 있는 곳만, 이름은 위 수여자 줄에 있다)
@@ -472,7 +472,7 @@ function awardsPage() {
       ${tabs('awards')}
       <div class="aw-sum" role="group" aria-label="등급별로 보기">
         ${sum('all', AWARDS.length, '전체')}
-        ${[1, 2, 3, 4, 5].map((t) => sum(TIER_KEY[t], count(t), ['', '대상', '최우수상', '우수상', '장려상', '그 밖의 수상'][t])).join('')}
+        ${[1, 2, 3, 4, 5].map((t) => sum(TIER_KEY[t], count(t), t === 5 ? '그 밖의 수상' : TIER_GROUP[t])).join('')}
         ${sum('project', AWARDS.filter((a) => a.project).length, '프로젝트와 연결')}
       </div>
     </section>
@@ -482,9 +482,10 @@ function awardsPage() {
         // 해마다 높은 등급부터, 같은 등급은 최근 것부터
         const list = AWARDS.filter((a) => a.year === y).sort((a, b) => a.tier - b.tier || b.date.localeCompare(a.date));
         const tiers = [1, 2, 3, 4, 5]
-          .map((t) => [t, list.filter((a) => a.tier === t).length])
-          .filter(([, n]) => n)
-          .map(([t, n]) => `<span data-tier="${TIER_KEY[t]}">${['', '대상', '최우수', '우수', '장려', '기타'][t]} ${n}</span>`)
+          .map((t) => [t, list.filter((a) => a.tier === t)])
+          .filter(([, l]) => l.length)
+          // 금상이 있는 해만 '최우수 · 금상' — 나머지 해는 최우수상뿐이다
+          .map(([t, l]) => `<span data-tier="${TIER_KEY[t]}">${t === 2 && l.some((a) => /금상/.test(a.grade)) ? TIER_GROUP[2] : ['', '대상', '최우수', '우수', '장려', '기타'][t]} ${l.length}</span>`)
           .join('');
         return `<section class="aw-year" id="y${y}" data-year="${y}" aria-label="${y}년 수상 ${list.length}건"><h2 class="aw-y"><span>${y}</span><sup>${pad(list.length)}</sup><small class="aw-y-tiers">${tiers}</small></h2><ul class="aw-grid">${list.map(awardTile).join('')}</ul></section>`;
       })

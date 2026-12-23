@@ -1,5 +1,67 @@
 [
  {
+  "date": "2026-11-19",
+  "contest": "청년 뉴턴(NEW:TURN) 2026 창의적 종합설계 경진대회",
+  "grade": "최우수상",
+  "prize": "산업통상부장관상 · 인퓨테크팀",
+  "issuer": "산업통상부장관",
+  "project": "iot-iv-pole",
+  "projectAward": "청년 뉴턴 2026 창의적 종합설계 경진대회 · 최우수상(산업통상부장관상)",
+  "certs": [],
+  "photo": "media/projects/iot-iv-pole/20.webp",
+  "orgs": [
+   "kiat"
+  ]
+ },
+ {
+  "date": "2026-11-05",
+  "contest": "2026 공학페스티벌 · 전북대학교 컨소시엄 창의적 종합설계 경진대회",
+  "grade": "금상",
+  "prize": "전국 본선 진출 · 인퓨테크 팀",
+  "project": "iot-iv-pole",
+  "projectAward": "2026 공학페스티벌 전북대학교 컨소시엄 창의적 종합설계 경진대회 · 금상",
+  "certs": []
+ },
+ {
+  "date": "2026-10-30",
+  "contest": "2026 NEXT WAVE-UP 아이디어 리그",
+  "grade": "장려상",
+  "prize": "캠틱종합기술원 주최 · 팀 INFUTECH",
+  "project": "iot-iv-pole",
+  "projectAward": "2026 NEXT WAVE-UP 아이디어 리그 · 장려상(반려동물 주사약물 투약 관리 AIoT 솔루션)",
+  "certs": [],
+  "orgs": [
+   "camtic"
+  ]
+ },
+ {
+  "date": "2026",
+  "contest": "2026 전북권 대학연합 비즈니스 해커톤",
+  "grade": "대상",
+  "certs": []
+ },
+ {
+  "date": "2026",
+  "contest": "2026 청년 창업 챌린지 전북 로컬 업 아이디어 경진대회",
+  "grade": "대상",
+  "certs": []
+ },
+ {
+  "date": "2026",
+  "contest": "2026 원광대학교 포트폴리오 경진대회",
+  "grade": "최우수상",
+  "certs": [],
+  "orgs": [
+   "wku"
+  ]
+ },
+ {
+  "date": "2026",
+  "contest": "2026 전북특별자치도 연합 창업 경진대회",
+  "grade": "장려상",
+  "certs": []
+ },
+ {
   "date": "2026-09-04",
   "contest": "2026 호남·제주권 기술창업 메이커톤",
   "grade": "대상",

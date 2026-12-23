@@ -23,11 +23,13 @@ export const profile = {
   photo: { src: M('profile/kwon.webp'), thumb: M('profile/kwon.thumb.webp'), w: 960, h: 1200 },
   // 이 포트폴리오가 담는 기간 — 대학 시절
   span: '2023 – 2026',
-  // 학력 — 본인이 알려 준 순서 그대로(입학 → 소속 변경 → 복수전공)
+  // 학력 — 본인이 알려 준 순서 그대로(지금 소속인 대학원이 맨 앞, 그 아래 학부: 입학 → 소속 변경 → 복수전공)
+  // kind: 소개 첫 화면의 이름표(beats.js) — 없는 줄은 그 화면에 싣지 않는다
   education: [
+    { period: '현재', school: '한양대학교 대학원', major: '인공지능학과', note: '석사과정', kind: '소속' },
     { period: '2023', school: '원광대학교', major: '인공지능융합학과', note: '입학' },
-    { period: '2024', school: '원광대학교', major: '컴퓨터소프트웨어공학전공', note: '소속 변경 · 재학' },
-    { period: '2024 2학기 –', school: 'JST 공유대학 (전북대학교)', major: '스마트 모빌리티 SW공학', note: '복수전공' },
+    { period: '2024', school: '원광대학교', major: '컴퓨터소프트웨어공학전공', note: '소속 변경', kind: '학부' },
+    { period: '2024 2학기 –', school: 'JST 공유대학 (전북대학교)', major: '스마트 모빌리티 SW공학', note: '복수전공', kind: '복수전공' },
   ],
   // 학과 이름표(본인 제공)
   depts: [

@@ -5,7 +5,7 @@ import gsap from 'gsap';
 import { onFontsLoaded } from '../core/schedule.js';
 import { profile } from '../content.js';
 import { projects, byId, FEATURED } from '../data/projects.js';
-import { AWARDS, TIER_LABEL } from '../data/awards.js';
+import { AWARDS, TIER_GROUP } from '../data/awards.js';
 import { CERTS, STACK } from '../data/skills.js';
 
 const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -44,13 +44,13 @@ function profileBeats(scene, i) {
     [`${vol.hours}h`, '봉사', `${vol.count}건`],
     [CERTS.length, '자격증'],
   ];
-  const tiers = [1, 2, 3, 4, 5].map((t) => [TIER_LABEL[t], AWARDS.filter((a) => a.tier === t).length]).filter(([, n]) => n);
+  const tiers = [1, 2, 3, 4, 5].map((t) => [TIER_GROUP[t], AWARDS.filter((a) => a.tier === t).length]).filter(([, n]) => n);
   const feat = FEATURED.map(byId).filter(Boolean);
   const edu = profile.education || [];
   // 지금 · INFUTECH 화면은 profile.now.show가 false면 빠진다(본인 요청으로 감춤) — 소개는 두 화면, 화면 칸 · 번호(01 / 02)도 따라 준다
   const now = profile.now && profile.now.show !== false ? profile.now : null;
   const nowP = now && byId(now.project);
-  const cur = edu.filter((e) => e.note !== '입학');
+  const cur = edu.filter((e) => e.kind);
   // 연락처: 이름표 + 값 + 화살표(메일 →, 바깥 주소 ↗) — 읽기 프로그램은 '이름표 값'으로 읽는다
   const link = (l) => {
     const mail = l.url.startsWith('mailto:');
@@ -88,7 +88,7 @@ function profileBeats(scene, i) {
               <h2 class="rs-name b-a">${esc(profile.name)}<span>${esc(profile.en)}</span></h2>
               <p class="rs-motto b-a">${motto}</p>
               <dl class="rs-facts b-a">
-                ${cur.map((e) => `<div><dt>${esc(e.note.includes('복수') ? '복수전공' : '소속')}</dt><dd>${esc(e.school)} <span class="nw">${esc(e.major)}</span></dd></div>`).join('')}
+                ${cur.map((e) => `<div><dt>${esc(e.kind)}</dt><dd>${esc(e.school)} <span class="nw">${esc(e.major)}${e.kind === '소속' ? ` ${esc(e.note)}` : ''}</span></dd></div>`).join('')}
               </dl>
               <ul class="rs-links b-a">${[email, ...profile.links.filter((l) => l !== email && /GitHub|Notion/.test(l.label))].filter(Boolean).map(link).join('')}</ul>
             </div>
@@ -103,7 +103,7 @@ function profileBeats(scene, i) {
               </section>
               <section class="rs-aw b-a" aria-label="수상 ${AWARDS.length}건">
                 <h3 class="rs-h">${no(2)}수상 <span>${AWARDS.length}</span></h3>
-                <p class="rs-tiers">${tiers.map(([l, n]) => `<span${l === TIER_LABEL[1] ? ' class="is-grand"' : ''}>${esc(l)} <b>${n}</b></span>`).join('')}</p>
+                <p class="rs-tiers">${tiers.map(([l, n]) => `<span${l === TIER_GROUP[1] ? ' class="is-grand"' : ''}>${esc(l)} <b>${n}</b></span>`).join('')}</p>
                 <a class="rs-sheets" href="/awards" data-link aria-label="대상 상장 ${sheets.length}장 — 수상 기록 보기">${sheets
                   // 상장 사진은 장식(alt="") — title을 달면 읽기 프로그램이 이름 없는 그림 여섯 개로 읽는다(묶음 이름은 링크가 가진다)
                   .map((a) => `<img src="${esc(a.certs[0].sm)}" alt="" loading="lazy" decoding="async" />`)
@@ -132,7 +132,7 @@ function profileBeats(scene, i) {
             <section class="rs-edu b-a">
               <h3 class="rs-h">${no(2)}학력</h3>
               <ol class="rs-tl">${edu
-                .map((e) => `<li><time>${esc(e.period)}</time><b>${esc(e.school)}</b><span>${esc(e.major)}</span><em>${bind(e.note)}</em></li>`)
+                .map((e, k) => `<li${edu[k - 1]?.school === e.school ? ' class="is-same"' : ''}><time>${esc(e.period)}</time><b>${esc(e.school)}</b><span>${esc(e.major)}</span><em>${bind(e.note)}</em></li>`)
                 .join('')}</ol>
             </section>
             <section class="rs-skills b-a">

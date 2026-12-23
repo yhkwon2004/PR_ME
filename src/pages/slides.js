@@ -34,6 +34,7 @@ const KO = {
   PAPER: '논문',
   NEXT: '다음',
   MARKET: '시장',
+  NATIONAL: '전국 대회',
   APP: '앱',
   BOOTH: '부스',
   BUSINESS: '사업',
