@@ -1,13 +1,15 @@
 import gsap from 'gsap';
-import { projects, byId, CATEGORIES, categoryOf, FEATURED, ALIAS } from '../data/projects.js';
+import { projects, byId, CATEGORIES, categoryOf, FEATURED, ALIAS, detailReady, loadDetail } from '../data/projects.js';
 import { profile, PILLARS } from '../content.js';
 import { ORGS, WALL, ORG_INDEX, orgsOf, awardOrgs } from '../data/orgs.js';
 import { AWARDS, awardsOf, bestOf, TIER_GROUP, TIER_KEY } from '../data/awards.js';
 import { HISTORY, HISTORY_YEARS, historyItem } from '../data/history.js';
 import { PRESS, STORIES, OUTLETS, storiesOf } from '../data/press.js';
 import { DOMAIN_SKILLS, SKILLS, CERTS, SKILL_COUNT } from '../data/skills.js';
-import { algoBox, eqsHtml, codePanel, runPanel, numbered, ALGO_NOTE } from '../ui/algo.js';
-import { algoCount, algosReady, loadAlgos, algosOf } from '../data/algos.js';
+import { algoBox, eqsHtml, codePanel, runPanel, numbered, algoNote } from '../ui/algo.js';
+import { demoHtml, bindDemos } from '../ui/demo.js';
+import { bindToc } from '../ui/toc.js';
+import { algosOf } from '../data/algos.js';
 import { GLOSSARY_COUNT, termsOf, glossaryReady, glossaryData, loadGlossary } from '../data/glossary.js';
 import { onResize } from '../core/schedule.js';
 import { overlaySettled } from '../ui/overlay.js';
@@ -151,6 +153,8 @@ function typeCover(p, cls = '') {
 
 function img(im, { cls = '', eager = false, full = false, sizes = '' } = {}) {
   if (!im) return '';
+  // 벡터 그림은 한 장이면 어느 크기에서나 또렷하다
+  if (/\.svg$/.test(im.src)) return `<img class="${cls}" data-kind="${esc(im.kind || 'photo')}" src="${esc(im.src)}" alt="${esc(im.caption)}" width="${im.w || ''}" height="${im.h || ''}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" />`;
   const w = im.w || 1600;
   const tw = im.w && im.h ? Math.round(im.w * Math.min(1, 720 / Math.max(im.w, im.h))) : 720;
   const set = `${tw < w ? `${esc(im.thumb)} ${tw}w, ` : ''}${esc(im.src)} ${w}w`;
@@ -179,13 +183,16 @@ const coverSizes = (im, box = 0.78, part = 1) => {
 // 덱에서 통째로 보이는(contain) 도면 · 렌더 · 문서는 카드 폭 그대로
 const DECK_WHOLE = new Set(['diagram', 'render', 'document']);
 const reelSizes = (im) => (im && !fitsCover(im) && DECK_WHOLE.has(im.kind) ? REEL_SIZES : coverSizes(im));
-const GRID_SIZES = '(max-width: 599px) 50vw, (max-width: 1180px) 33vw, (min-width: 1600px) 20vw, 25vw';
+// 휴대폰(화소 밀도 3)은 2배 밀도면 충분하다 — 50vw 대신 33vw로 적어 한 단계 작은 사진을 받는다
+const GRID_SIZES = '(max-width: 599px) 33vw, (max-width: 1180px) 33vw, (min-width: 1600px) 20vw, 25vw';
 export function projectCard(p, i, { cls = 'card' } = {}) {
   const c = categoryOf(p.category);
   const label = `${p.title}${p.awards.length ? ` — 수상 ${p.awards.length}건` : ''}`;
+  // 가로 설명 그림이 대표인 프로젝트는 세로 카드 그림(p.card)이 따로 있다 — 두 칸짜리 대표작 타일은 가로 그대로
+  const im = (!(p.wide && cls !== 'r-card') && p.card) || p.cover;
   return `<a class="${cls}" href="${p.path}" data-link data-cat="${esc(p.category)}" aria-label="${esc(label)}">
     <figure class="card-media">
-      ${p.cover ? media(p.cover, { sizes: cls === 'r-card' ? reelSizes(p.cover) : p.wide ? GRID_SIZES.replace(/(\d+)vw/g, (m, n) => `${n * 2}vw`) : GRID_SIZES, allowSmall: true }) : typeCover(p)}
+      ${im ? media(im, { sizes: cls === 'r-card' ? reelSizes(im) : p.wide ? GRID_SIZES.replace(/(\d+)vw/g, (m, n) => `${n * 2}vw`) : GRID_SIZES, allowSmall: true }) : typeCover(p)}
       <span class="card-shade" aria-hidden="true"></span>
       <span class="card-glare" aria-hidden="true"></span>
       <span class="card-top"><span class="card-no">${pad(i + 1)}</span><span class="card-cat">${esc(c.label)}</span></span>
@@ -1008,6 +1015,7 @@ function techSection(p) {
           .map(
             ({ it, no, eq }) => `<article class="al-item">
               ${it.lead ? `<p class="al-lead">${caps(tsep(it.lead))}</p>` : ''}
+              ${it.demo ? demoHtml(it.demo) : ''}
               <div class="al-grid${it.code || it.run ? '' : ' is-one'}"><div class="al-a">${algoBox(it, no)}</div>${
                 it.code || it.run ? `<div class="al-b">${it.code ? codePanel(it.code) : ''}${it.run ? runPanel(it.run) : ''}</div>` : ''
               }</div>
@@ -1015,7 +1023,7 @@ function techSection(p) {
               ${it.note ? `<p class="al-note">${caps(tsep(it.note))}</p>` : ''}
             </article>`
           )
-          .join('')}<p class="al-foot">${tsep(ALGO_NOTE)}</p></div>`,
+          .join('')}<p class="al-foot">${tsep(algoNote(algosOf(p.id)))}</p></div>`,
     ],
     [
       'records',
@@ -1110,6 +1118,29 @@ function detailPage(p) {
       <div class="d-acts">${p.slides ? `<a class="d-slides" href="${p.path}/slides" data-link><span aria-hidden="true">▶</span> 발표 슬라이드로 보기</a>` : ''}<button type="button" class="d-share" data-share><span aria-hidden="true">↗</span> 이 프로젝트 링크 공유</button></div>
     </section>
 
+    ${(() => {
+      // 영상은 소개 바로 아래에 — 움직이는 화면이 가장 빨리 알려 준다. 누르기 전에는 받지 않는다(preload none + 표지)
+      // 같은 영상의 다른 주소(예: 파일 + YouTube 원본)는 플레이어를 두 번 두지 않고 링크로만
+      const same = (v) => /같은 영상/.test(v.caption || '');
+      const films = p.videos.filter((v) => !same(v));
+      const alts = p.videos.filter(same);
+      return films.length
+        ? `<section class="d-videos reveal"><h2 class="d-h">FILM<sup>${films.length}</sup></h2>${films
+            .map((v) => {
+              const yt = youtubeId(v.url);
+              if (yt) {
+                const short = /\/shorts\//.test(v.url);
+                return `<figure class="vid${short ? ' is-short' : ''}"><button type="button" class="yt" data-yt="${yt}" aria-label="${esc(v.caption || '영상')} 재생"><img src="https://i.ytimg.com/vi/${yt}/maxresdefault.jpg" srcset="https://i.ytimg.com/vi/${yt}/hqdefault.jpg 480w, https://i.ytimg.com/vi/${yt}/maxresdefault.jpg 1280w" sizes="${short ? '(max-width: 820px) 100vw, 420px' : '(max-width: 1240px) 92vw, 1114px'}" alt="" loading="lazy" /><span class="yt-play" aria-hidden="true">▶</span></button><figcaption>${esc(v.caption)}</figcaption></figure>`;
+              }
+              const poster = v.poster || p.cover?.src;
+              return `<figure class="vid"><video src="${esc(v.url)}" ${poster ? `poster="${esc(poster)}"` : ''} controls muted playsinline preload="none"></video><figcaption>${esc(v.caption)}</figcaption></figure>`;
+            })
+            .join('')}${alts
+            .map((v) => `<p class="vid-alt"><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.caption.replace(/\s*\(같은 영상\)/, ''))} <span>같은 영상</span> <i aria-hidden="true">↗</i></a></p>`)
+            .join('')}</section>`
+        : '';
+    })()}
+
     ${briefSection(p, awards)}
 
     ${techSection(p)}
@@ -1149,27 +1180,6 @@ function detailPage(p) {
         : ''
     }
 
-    ${(() => {
-      // 같은 영상의 다른 주소(예: 파일 + YouTube 원본)는 플레이어를 두 번 두지 않고 링크로만
-      const same = (v) => /같은 영상/.test(v.caption || '');
-      const films = p.videos.filter((v) => !same(v));
-      const alts = p.videos.filter(same);
-      return films.length
-        ? `<section class="d-videos reveal"><h2 class="d-h">FILM<sup>${films.length}</sup></h2>${films
-            .map((v) => {
-              const yt = youtubeId(v.url);
-              if (yt) {
-                const short = /\/shorts\//.test(v.url);
-                return `<figure class="vid${short ? ' is-short' : ''}"><button type="button" class="yt" data-yt="${yt}" aria-label="${esc(v.caption || '영상')} 재생"><img src="https://i.ytimg.com/vi/${yt}/maxresdefault.jpg" srcset="https://i.ytimg.com/vi/${yt}/hqdefault.jpg 480w, https://i.ytimg.com/vi/${yt}/maxresdefault.jpg 1280w" sizes="${short ? '(max-width: 820px) 100vw, 420px' : '(max-width: 1240px) 92vw, 1114px'}" alt="" loading="lazy" /><span class="yt-play" aria-hidden="true">▶</span></button><figcaption>${esc(v.caption)}</figcaption></figure>`;
-              }
-              const poster = v.poster || p.cover?.src;
-              return `<figure class="vid"><video src="${esc(v.url)}" ${poster ? `poster="${esc(poster)}"` : ''} controls muted playsinline preload="metadata"></video><figcaption>${esc(v.caption)}</figcaption></figure>`;
-            })
-            .join('')}${alts
-            .map((v) => `<p class="vid-alt"><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.caption.replace(/\s*\(같은 영상\)/, ''))} <span>같은 영상</span> <i aria-hidden="true">↗</i></a></p>`)
-            .join('')}</section>`
-        : '';
-    })()}
 
     ${
       showGallery
@@ -1232,8 +1242,23 @@ function detailPage(p) {
   </article>`;
 }
 
+// 빌드할 때 미리 써 두는 페이지(vite.config.js — runnerImport로 이 파일을 불러 쓴다): 화면을 켜자마자 스크립트를 기다리지 않고 보인다
+export const preKey = (route) => (route.name === 'works' && route.cat !== 'all' ? '' : [route.name, route.id].filter(Boolean).join('/'));
+export async function renderPage(route) {
+  if (route.id) await loadDetail(route.id);
+  const html = { works: () => worksPage('all'), awards: () => awardsPage().html, skills: skillsPage, resume: aboutPage, detail: () => detailPage(byId(route.id)) }[route.name]();
+  // 스크립트가 붙기 전에도 보이게: 사진은 받는 대로, 목록의 카드와 첫 구획은 처음부터(스크롤 등장은 그 아래부터)
+  let first = route.id ? 1 : Infinity;
+  const out = html
+    .replace(/<img class="/g, '<img class="is-loaded ')
+    .replace(/<img (?!class=)/g, '<img class="is-loaded" ')
+    .replace(/class="([^"]*\b(?:reveal|w-item|aw-cell|sk-dcard)\b[^"]*)"/g, (m, c) => (first-- > 0 ? `class="${c} is-in"` : m));
+  return { key: preKey(route), html: out };
+}
+
 // onPop: 뒤로 가기를 먼저 받을 겹친 창(필름의 목차) — 처리했으면 true
-export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) {
+// prepareFilm: 페이지에서 필름으로 갈 때 커튼 뒤에서 기다릴 약속(받기 · 3D 무대) — 준비돼 있으면 null
+export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop, prepareFilm }) {
   const page = document.getElementById('page');
   const curtain = document.getElementById('curtain');
   const curtainLabel = curtain.querySelector('.curtain-label');
@@ -1324,13 +1349,24 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
 
   // 커튼: 필름 ↔ 페이지는 제목이 뜨는 영화 같은 커튼(약 1.7초). quick: 뷰 전환이 없는 브라우저의 페이지 ↔ 페이지 — 제목 없이 짧게(0.35초 + 0.4초)
   function sweep(label, between, { quick = false } = {}) {
-    if (reducedMotion) {
-      between();
-      return Promise.resolve();
-    }
+    if (reducedMotion) return Promise.resolve(between());
     busy = true;
     curtainLabel.textContent = quick ? '' : label || '';
     return new Promise((resolve) => {
+      // 커튼이 화면을 덮은 동안 기다릴 일이 있으면(필름 받기 · 3D 무대) 그 자리에서 멈췄다가 이어서 걷는다 — 길어지면 무엇을 기다리는지 적는다
+      const mid = () => {
+        const wait = between();
+        if (!wait?.then) return;
+        tl.pause();
+        const note = setTimeout(() => {
+          curtainLabel.textContent = '3D 장면을 준비하고 있어요';
+          gsap.to(curtainLabel, { autoAlpha: 1, y: 0, duration: 0.3 });
+        }, 500);
+        wait.catch(() => {}).then(() => {
+          clearTimeout(note);
+          tl.resume();
+        });
+      };
       const tl = gsap
         .timeline({
           onComplete: () => {
@@ -1352,12 +1388,12 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
         .set(curtain, { visibility: 'visible', yPercent: 100 });
       if (quick)
         tl.to(curtain, { yPercent: 0, duration: 0.35, ease: 'power3.in' })
-          .add(between)
+          .add(mid)
           .to(curtain, { yPercent: -100, duration: 0.4, ease: 'power3.out' });
       else
         tl.to(curtain, { yPercent: 0, duration: 0.55, ease: 'power3.inOut' })
           .fromTo(curtainLabel, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.3 }, '-=0.15')
-          .add(between)
+          .add(mid)
           .to(curtainLabel, { autoAlpha: 0, duration: 0.2 }, '+=0.12')
           .to(curtain, { yPercent: -100, duration: 0.6, ease: 'power3.inOut' });
       tl.set(curtain, { visibility: 'hidden' });
@@ -1385,7 +1421,10 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
   }
 
   let pageMedia = [];
+  let still = false; // 이번 페이지는 등장 움직임 없이(미리 써 둔 페이지 · 움직임 줄이기)
   let deck = null; // 발표 슬라이드(열려 있을 때만)
+  let demos = () => {}; // 움직이는 설명 화면을 멈추고 떼는 함수(ui/demo.js)
+  let toc = () => {}; // 상세 페이지의 구역 바로가기를 떼는 함수(ui/toc.js)
   // restore: 뒤로 · 앞으로 가기로 돌아온 기록의 { scroll, focus } — 떠날 때 보던 자리와 누른 카드로
   // deferFit: 전환 안에서 여는 슬라이드 — 첫 넘침 재기를 글꼴이 자리 잡은 뒤에 한 번만(전환이 deck.ready를 기다린다)
   function mount(route, { restore = null, deferFit = false } = {}) {
@@ -1397,10 +1436,21 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
     pageMedia = [];
     deck?.destroy();
     deck = null;
+    demos();
+    demos = () => {};
+    toc();
+    toc = () => {};
     // 맨 위로는 옛 내용에서(이미 배치돼 있다) — 새 내용을 넣은 뒤에 scrollTop을 쓰면 그 자리에서 새 페이지 전체를 배치한다
-    if (!page.hidden && page.scrollTop) page.scrollTop = 0;
+    // 빌드할 때 HTML에 미리 써 둔 페이지(vite.config.js)로 바로 들어왔으면 그대로 두고 동작만 붙인다 — 다시 그리지 않고, 등장 움직임도 없이.
+    // 스크립트가 늦게 온 사이 이미 읽어 내려갔을 수 있으니 그 자리도 지킨다
+    const ready = page.dataset.pre === preKey(route);
+    if (!ready && !page.hidden && page.scrollTop) page.scrollTop = 0;
     page.classList.toggle('is-deck', route.name === 'slides');
-    if (route.name === 'works') page.innerHTML = worksPage(route.cat);
+    delete page.dataset.pre;
+    still = ready || reducedMotion;
+    if (ready) {
+      if (route.name === 'awards') pageMedia = awardsPage().media;
+    } else if (route.name === 'works') page.innerHTML = worksPage(route.cat);
     else if (route.name === 'slides') page.innerHTML = slidesMod.slidesPage(byId(route.id));
     else if (route.name === 'skills') page.innerHTML = skillsPage();
     else if (route.name === 'resume') page.innerHTML = aboutPage();
@@ -1421,6 +1471,7 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
     const name = { awards: 'Awards', skills: 'Skills', resume: 'Résumé', glossary: '용어집 Glossary' }[route.name] || 'Works';
     document.title = p ? `${p.title}${route.name === 'slides' ? ' — 발표 슬라이드' : ''} — 권용현 Physical AI Portfolio` : `${name} — 권용현 Physical AI Portfolio`;
     page.focus({ preventScroll: true });
+    if (ready && page.scrollTop) onScroll();
     if (route.name === 'slides') return; // 슬라이드의 #3은 슬라이드 번호(덱이 읽는다)
     // 뒤로 · 앞으로 가기로 돌아왔으면 떠날 때 보던 자리와 누른 카드로
     if (restore && (restore.scroll > 0 || restore.focus)) {
@@ -1444,6 +1495,10 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
     heroMediaEl = progressEl = null;
     deck?.destroy();
     deck = null;
+    demos();
+    demos = () => {};
+    toc();
+    toc = () => {};
     if (page.scrollTop) page.scrollTop = 0; // 다음에 열 페이지가 맨 위에서(숨긴 동안 스크롤 자리가 남지 않게)
     page.classList.remove('is-deck');
     page.hidden = true;
@@ -1603,6 +1658,10 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
       { root: page, rootMargin: '0px 0px -8% 0px', threshold: 0.08 }
     );
     page.querySelectorAll('.reveal, .w-item, .aw-cell, .sk-dcard').forEach((el) => observer.observe(el));
+    demos();
+    demos = bindDemos(page, { reduced: reducedMotion, scroller: page });
+    toc();
+    toc = route.name === 'detail' ? bindToc(page, { reduced: reducedMotion }) : () => {};
     // 상장 크게 보기(수상 아카이브 · 상세의 수상 칸)
     const certs = route.name === 'awards' ? pageMedia : JSON.parse(page.querySelector('.d-awards')?.dataset.media || '[]');
     // 수상 아카이브: 라이트박스도 화면에 보이는 순서(해마다 높은 등급부터)대로, 걸러 보는 중이면 보이는 수상만 넘긴다
@@ -1654,7 +1713,7 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
         revealTimer = setTimeout(() => shown.forEach((li) => (li.style.transitionDelay = '')), 1600);
       });
       // 끝나면 인라인 값을 지워 버튼의 CSS(걸러 볼 때 흐려짐 · 호버 들림)가 다시 듣게
-      if (!reducedMotion)
+      if (!still)
         gsap.fromTo(page.querySelectorAll('.works-title, .pg-tabs a, .aw-sum > button'), { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.04, ease: 'expo.out', delay: 0.2, clearProps: 'opacity,visibility,transform' });
     } else if (route.name === 'works') {
       const grid = page.querySelector('.works-grid');
@@ -1673,23 +1732,23 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
         history.replaceState(history.state, '', cat === 'all' ? '/works' : `/works?c=${cat}`);
         if (!reducedMotion) gsap.fromTo(items.filter((li) => !li.classList.contains('is-out')), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.03, ease: 'power3.out' });
       });
-      if (!reducedMotion) gsap.fromTo(page.querySelectorAll('.works-title, .pg-tabs a, .chips button'), { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.04, ease: 'expo.out', delay: 0.2 });
+      if (!still) gsap.fromTo(page.querySelectorAll('.works-title, .pg-tabs a, .chips button'), { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.04, ease: 'expo.out', delay: 0.2 });
     } else if (route.name === 'resume') {
       page.querySelector('[data-print]')?.addEventListener('click', () => print());
       page.querySelectorAll('[data-copy]').forEach((b) =>
         b.addEventListener('click', async () => flash((await copyText(b.dataset.copy)) ? `이메일 주소를 복사했어요 — ${b.dataset.copy}` : '복사하지 못했어요'))
       );
-      if (!reducedMotion)
+      if (!still)
         gsap.fromTo(page.querySelectorAll('.works-title, .pg-tabs a, .ab-who > *, .ab-act > *, .ab-nums > div'), { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.035, ease: 'expo.out', delay: 0.2, clearProps: 'opacity,visibility,transform' });
     } else if (route.name === 'skills') {
       bindSkills();
-      if (!reducedMotion)
+      if (!still)
         gsap.fromTo(page.querySelectorAll('.works-title, .pg-tabs a, .sk-lead, .sk-sum > div'), { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.04, ease: 'expo.out', delay: 0.2, clearProps: 'opacity,visibility,transform' });
     } else if (route.name === 'glossary') {
       // 검색 · 분야 칩 · 목차(glossary.js). Enter로 고른 용어는 다른 용어 링크처럼 주소에 #id를 남긴다(뒤로 가기로 돌아옴)
       if (glMod && glossaryData()) glApi = glMod.bindGlossary(page, glossaryData(), { go: (id) => navigate(`/glossary#${id}`), flash, copyText });
       // 주소에 #용어가 있으면 머리는 움직이지 않는다(곧 그 용어로 옮기므로)
-      if (!reducedMotion && !location.hash)
+      if (!still && !location.hash)
         gsap.fromTo(page.querySelectorAll('.works-title, .pg-tabs a, .gl-lead, .gl-sum > div, .gl-chips button'), { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.03, ease: 'expo.out', delay: 0.2, clearProps: 'opacity,visibility,transform' });
     } else {
       const p = byId(route.id);
@@ -1714,13 +1773,13 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
         });
       });
       const heroMedia = page.querySelectorAll('.d-hero-media > *');
-      if (heroMedia.length && !reducedMotion) gsap.fromTo(heroMedia, { scale: 1.12 }, { scale: 1, duration: 2.2, ease: 'expo.out' });
+      if (heroMedia.length && !still) gsap.fromTo(heroMedia, { scale: 1.12 }, { scale: 1, duration: 2.2, ease: 'expo.out' });
       fitHero();
       document.fonts?.ready.then(fitHero);
       const heroText = page.querySelector('.d-hero-text');
       // 페이지를 떠나면(unmount · 다음 mount) 끊는다 — 프로젝트를 넘길 때마다 쌓이지 않게
       if (heroText && 'ResizeObserver' in window) (heroRO = new ResizeObserver(fitHero)).observe(heroText);
-      if (!reducedMotion) gsap.fromTo(page.querySelectorAll('.d-hero-text > *'), { autoAlpha: 0, y: 36 }, { autoAlpha: 1, y: 0, duration: 1, stagger: 0.08, ease: 'expo.out', delay: 0.25 });
+      if (!still) gsap.fromTo(page.querySelectorAll('.d-hero-text > *'), { autoAlpha: 0, y: 36 }, { autoAlpha: 1, y: 0, duration: 1, stagger: 0.08, ease: 'expo.out', delay: 0.25 });
     }
     page.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
     // 보기 전환 탭이 옆으로 넘치는 좁은 화면: 지금 페이지의 탭(맨 끝의 용어집 등)이 잘리지 않게 그 탭까지 밀어 둔다
@@ -1762,12 +1821,17 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
       }
       if (location.pathname !== at && route.name === 'slides') return;
     }
-    // 알고리즘 · 구현이 있는 프로젝트(상세 · 슬라이드)는 그 데이터를 받은 뒤에 — 받지 못하면 그 구역 없이 연다
-    const algoId = (route.name === 'detail' || route.name === 'slides') && byId(route.id)?.id;
-    if (algoId && algoCount(algoId) && !algosReady()) {
+    // 프로젝트(상세 · 슬라이드)는 그 본문(요약 전문 · 기술 노트 · 알고리즘)을 받은 뒤에.
+    // 받지 못하면(새 배포로 조각 이름이 바뀜) 그 주소를 새로 불러온다 — HTML에 본문이 다 들어 있다. 오프라인이거나 바로 들어온 길이면 기본 기록만으로 연다
+    const bodyId = (route.name === 'detail' || route.name === 'slides') && byId(route.id)?.id;
+    if (bodyId && !detailReady(bodyId)) {
       const at = location.pathname;
-      await loadAlgos().catch(() => {});
+      const ok = await loadDetail(bodyId).then(
+        () => true,
+        () => false
+      );
       if (location.pathname !== at) return;
+      if (!ok && animate && navigator.onLine) return location.reload();
     }
     // 용어집: 화면 모듈과 본문 데이터를 받은 뒤에 — 받는 사이 주소가 바뀌었으면 이 이동은 버린다(받지 못하면 다시 불러오기 안내)
     if (route.name === 'glossary' && !(glMod && glossaryReady())) {
@@ -1793,13 +1857,18 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
       if (route.scene) history.replaceState(history.state, '', `/${location.search}#${route.scene}`);
       if (!prev) return onClose?.(route);
       const back = () => {
-        unmount();
-        onClose?.(route);
-        if (filmOpener?.isConnected) filmOpener.focus({ preventScroll: true });
-        filmOpener = null;
+        const leave = () => {
+          unmount();
+          onClose?.(route);
+          if (filmOpener?.isConnected) filmOpener.focus({ preventScroll: true });
+          filmOpener = null;
+        };
+        const wait = prepareFilm?.();
+        // 필름을 받는 사이 다른 페이지를 열었으면(움직임 줄이기에서는 막이 없어 링크가 눌린다) 그 페이지를 둔다
+        return wait ? wait.then(() => current || leave()) : leave();
       };
       if (animate) await sweep('', back);
-      else back();
+      else await back();
       return;
     }
     const label = route.name === 'detail' || route.name === 'slides' ? byId(route.id).title : route.name === 'resume' ? 'RÉSUMÉ' : route.name.toUpperCase();
@@ -1934,17 +2003,18 @@ export function createSite({ lightbox, reducedMotion, onOpen, onClose, onPop }) 
   );
 
   // 슬라이드로 가는 단추에 손이 가면 모듈을 미리 받아 둔다(누르면 바로 열리게)
-  // 알고리즘 · 구현이 있는 프로젝트로 가는 링크도 그 데이터를 미리 받아 둔다
-  const warmSlides = (e) => {
+  // 프로젝트로 가는 링크도 그 본문을 미리 받아 둔다
+  const warmLink = (e) => {
     if (e.target.closest?.('a[href^="/glossary"]') && !(glMod && glossaryReady())) warmGlossary().catch(() => {});
     const a = e.target.closest?.('a[href^="/works/"]');
     if (!a) return;
     const href = a.getAttribute('href');
     if (href.endsWith('/slides')) loadSlides().catch(() => {});
-    if (algoCount(byId(href.split('/')[2])?.id) && !algosReady()) loadAlgos().catch(() => {});
+    loadDetail(href.split('/')[2]).catch(() => {});
   };
-  document.addEventListener('pointerover', warmSlides, { passive: true });
-  document.addEventListener('focusin', warmSlides);
+  document.addEventListener('pointerover', warmLink, { passive: true });
+  document.addEventListener('focusin', warmLink);
+  document.addEventListener('touchstart', warmLink, { passive: true });
   // 내부 링크 가로채기
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[data-link]');

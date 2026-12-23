@@ -2453,3 +2453,50 @@
     font-size: 12px;
   }
 }
+
+/* 움직여 보기 — 알고리즘이 실제로 계산되는 화면을 한 장에 크게(ui/demo.js).
+   무대(1600×900)에서는 그림을 제 비율로 두고 옆에 값 · 설명을 세운다: 그림은 설계 폭(약 1060)이라 글자가 겹치지 않는다 */
+.sl-tdemo {
+  display: grid;
+  align-content: center;
+}
+.sl-tdemo .dm {
+  margin: 0;
+}
+.pg-slides:not(.is-flow) .sl-tdemo {
+  height: 100%;
+}
+.pg-slides:not(.is-flow) .sl-tdemo .dm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 326px;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+.pg-slides:not(.is-flow) .sl-tdemo .dm-head {
+  grid-column: 1 / -1;
+}
+.pg-slides:not(.is-flow) .sl-tdemo .dm-stage {
+  grid-area: 2 / 1 / 4 / 2;
+}
+.pg-slides:not(.is-flow) .sl-tdemo .dm-bar {
+  grid-area: 4 / 1;
+}
+.pg-slides:not(.is-flow) .sl-tdemo .dm-read {
+  grid-area: 2 / 2;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 20px;
+  padding: 18px 26px;
+  border-left: 1px solid var(--line);
+}
+.pg-slides:not(.is-flow) .sl-tdemo .dm-read dt {
+  font-size: 16px;
+}
+.pg-slides:not(.is-flow) .sl-tdemo .dm-read dd {
+  font-size: 24px;
+}
+.pg-slides:not(.is-flow) .sl-tdemo figcaption {
+  grid-area: 3 / 2 / 5 / 3;
+  padding: 14px 24px 16px;
+  border-left: 1px solid var(--line);
+  font-size: 14.5px;
+}

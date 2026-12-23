@@ -1,0 +1,127 @@
+{
+  "items": [
+    {
+      "title": "아이가 눌러도 안전한 물 주기",
+      "en": "Safety-Gated Watering Request",
+      "lead": "아이가 앱에서 물 주기를 누르면 곧바로 펌프를 켜지 않습니다. 기기 연결 · 물통 · 흙 수분 · 마지막 관수 시각을 차례로 확인하고, 모두 통과했을 때만 정해진 시간만 켭니다. 막혔을 때도 실패라고 하지 않고 이유를 쉬운 말로 알려 줍니다.",
+      "require": [
+        "기기 연결 여부 $c$, 물통 수위 $w$ [%], 흙 수분 $s$ [%]",
+        "마지막으로 물을 준 시각부터 지난 시간 $Δt$ [분], 보호자가 정한 최대 관수 시간 $T_{set}$ [초]"
+      ],
+      "ensure": [
+        "펌프를 켤 시간 $T$ [초] 또는 막은 이유"
+      ],
+      "eqs": [
+        {
+          "m": "$허용 ⇔ c ∧ w ≥ 15 ∧ s < 65 ∧ Δt ≥ 10$",
+          "label": "관수 조건"
+        },
+        {
+          "m": "$T = min(max(T_{set}, 2), 4)$",
+          "label": "펌프 시간 제한"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** RequestWatering($c$, $w$, $s$, $Δt$, $T_{set}$)",
+          "i": 0
+        },
+        {
+          "t": "**if not** $c$ **then return** 막음(기기 연결 확인 중)",
+          "i": 1
+        },
+        {
+          "t": "**if** $w < 15$ **then return** 막음(물통 채우기를 보호자에게 부탁)",
+          "i": 1,
+          "c": "펌프 공회전 방지"
+        },
+        {
+          "t": "**if** $s ≥ 65$ **then return** 막음(흙에 물이 충분함)",
+          "i": 1,
+          "c": "과습 방지"
+        },
+        {
+          "t": "**if** $Δt < 10$ **then return** 막음(방금 물을 줌)",
+          "i": 1,
+          "c": "연속 관수 방지"
+        },
+        {
+          "t": "$T ← min(max(T_{set}, 2), 4)$초 동안 펌프를 켬",
+          "i": 1,
+          "c": "식 (2)"
+        },
+        {
+          "t": "포인트 · 배지 · 활동 기록을 남기고 **return** 완료",
+          "i": 1
+        }
+      ],
+      "code": {
+        "file": "src/SmartFarmRepository.kt",
+        "lines": "214-227",
+        "repo": "https://github.com/yhkwon2004/smart_fram/blob/8d1c76fa60defa9609ec6540f528aff9879f1b6c/app/src/main/java/com/example/data/repository/SmartFarmRepository.kt",
+        "title": "네 조건을 통과한 뒤 펌프를 켜는 부분"
+      },
+      "note": "공개 저장소의 앱 코드입니다. 이 판에서는 센서 값과 ESP32 상태를 앱 안에서 흉내 내므로, 흙 수분이 18%포인트 오르는 것도 실제 측정이 아니라 정해 둔 값입니다."
+    },
+    {
+      "title": "기록을 보고 난이도를 한 칸씩 조절",
+      "en": "Adaptive Mission Difficulty",
+      "lead": "최근 활동 다섯 번에서 끝까지 해낸 비율과 도움을 준 정도를 봅니다. 혼자 잘 해내면 한 단계 올리고, 자주 막히면 한 단계 내립니다.",
+      "require": [
+        "최근 활동 기록 5개 — 완료 여부 $d_i$, 도움 단계 $h_i$ (0이면 스스로 함)",
+        "지금 난이도 $L ∈ \\{1, …, 4\\}$"
+      ],
+      "ensure": [
+        "다음 난이도 $L′$"
+      ],
+      "eqs": [
+        {
+          "m": "$r = 1/5 · Σ_i d_i$,  $h̄ = 1/5 · Σ_i h_i$",
+          "label": "완료 비율 · 평균 도움 단계"
+        },
+        {
+          "m": "$L′ = min(L + 1, 4)$ (단, $r ≥ 0.8 ∧ h̄ ≤ 1$)",
+          "label": "한 단계 올림"
+        },
+        {
+          "m": "$L′ = max(L − 1, 1)$ (단, $r ≤ 0.4$)",
+          "label": "한 단계 내림"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** AdaptDifficulty($L$, 기록)",
+          "i": 0
+        },
+        {
+          "t": "**if** 자동 조절이 꺼져 있거나 기록이 5개보다 적음 **then return** $L$",
+          "i": 1
+        },
+        {
+          "t": "최근 5개로 $r$과 $h̄$를 구함",
+          "i": 1,
+          "c": "식 (3)"
+        },
+        {
+          "t": "**if** $r ≥ 0.8$ **and** $h̄ ≤ 1$ **then return** $min(L + 1, 4)$",
+          "i": 1
+        },
+        {
+          "t": "**if** $r ≤ 0.4$ **then return** $max(L − 1, 1)$",
+          "i": 1
+        },
+        {
+          "t": "**return** $L$",
+          "i": 1
+        }
+      ],
+      "code": {
+        "file": "src/SmartFarmRepository.kt",
+        "lines": "394-414",
+        "repo": "https://github.com/yhkwon2004/smart_fram/blob/8d1c76fa60defa9609ec6540f528aff9879f1b6c/app/src/main/java/com/example/data/repository/SmartFarmRepository.kt",
+        "title": "난이도 조절 함수 evaluateAdaptiveDifficulty"
+      },
+      "note": "기준값(0.8 · 1 · 0.4)은 코드에 적힌 초기 설정이고, 아이들과 시험해 맞췄다는 기록은 없습니다."
+    }
+  ]
+}

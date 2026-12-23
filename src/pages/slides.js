@@ -11,8 +11,9 @@ import { profile } from '../content.js';
 import { projects, categoryOf } from '../data/projects.js';
 import { awardsOf, TIER_KEY } from '../data/awards.js';
 import { esc, pad, sep, tsep, hy, caps, koCls, LAUREL, isCertScan, teamHtml } from './site.js';
-import { algoBox, eqsHtml, codePanel, runPanel, numbered, ALGO_NOTE } from '../ui/algo.js';
+import { algoBox, eqsHtml, codePanel, runPanel, numbered, algoNote } from '../ui/algo.js';
 import { algosOf } from '../data/algos.js';
+import { demoHtml, bindDemos } from '../ui/demo.js';
 import { onResize } from '../core/schedule.js';
 
 const W0 = 1600;
@@ -234,6 +235,8 @@ function plan(p) {
         'ALGORITHM',
         `<div class="sl-talgo${eqs ? '' : ' is-one'}"><div class="sl-ta">${algoBox(it, no)}</div>${eqs ? `<div class="sl-tb">${eqs}</div>` : ''}</div>`
       );
+      // 움직이는 설명 화면이 있으면 알고리즘 상자 바로 뒤 한 장으로 — 발표하면서 재생한다
+      if (it.demo) push('tech-demo', '움직여 보기', 'IN MOTION', `<div class="sl-tdemo">${demoHtml(it.demo)}</div>`);
       if (it.code || it.run)
         push(
           'tech-code',
@@ -241,7 +244,7 @@ function plan(p) {
           'CODE',
           `<div class="sl-tcode${it.code && it.run ? '' : ' is-one'}">${it.code ? `<div class="sl-ta">${codePanel(it.code)}</div>` : ''}${
             it.run ? `<div class="sl-tb">${runPanel(it.run)}</div>` : ''
-          }<p class="sl-anote">${tsep(ALGO_NOTE)}${it.note ? ` ${tsep(it.note)}` : ''}</p></div>`
+          }<p class="sl-anote">${tsep(algoNote([it]))}${it.note ? ` ${tsep(it.note)}` : ''}</p></div>`
         );
     });
     if (records.length) {
@@ -505,7 +508,20 @@ export function createDeck(root, { reducedMotion = false, onExit, deferFit = fal
   const fitAfterFonts = () => {
     if (document.fonts?.status === 'loading') document.fonts.ready.then(() => alive && fit());
   };
+  // 움직이는 설명 화면: 무대(한 장씩)에서는 지금 장의 것만 켜고, 세로 넘김에서는 스크롤로 보일 때 켠다
+  let demos = null;
+  let demoMode = '';
+  const bindMode = (m) => {
+    if (demoMode === m) return demos;
+    demos?.();
+    demoMode = m;
+    return (demos = bindDemos(root, { reduced: reducedMotion, scroller: view, manual: m === 'stage' }));
+  };
+  offs.push(() => demos?.());
+  // 인쇄하는 동안에는 종이 크기로 화면 조건이 바뀐다 — 그때 보기 방식을 바꾸면 그리던 설명 화면이 끊긴다. 끝난 뒤에 다시 맞춘다
+  let printing = false;
   function setMode() {
+    if (printing) return;
     flow = mq.matches;
     root.classList.toggle('is-flow', flow);
     scale();
@@ -531,6 +547,9 @@ export function createDeck(root, { reducedMotion = false, onExit, deferFit = fal
       sl.inert = hide;
       sl.setAttribute('aria-hidden', String(hide));
     });
+    // 처음부터 세로 넘김으로 열려도(setMode를 거치지 않는다) 여기서 이어진다
+    if (flow) bindMode('flow');
+    else bindMode('stage').show(slides[index]);
     count();
     warm();
   }
@@ -598,16 +617,17 @@ export function createDeck(root, { reducedMotion = false, onExit, deferFit = fal
       im.classList.add('is-loaded');
     });
     return Promise.race([
-      Promise.all(
-        imgs().map((im) =>
+      Promise.all([
+        ...imgs().map((im) =>
           im.complete
             ? 0
             : new Promise((r) => {
                 im.addEventListener('load', r, { once: true });
                 im.addEventListener('error', r, { once: true });
               })
-        )
-      ),
+        ),
+        demos?.still(),
+      ]),
       new Promise((r) => setTimeout(r, 5000)),
     ]);
   };
@@ -616,7 +636,14 @@ export function createDeck(root, { reducedMotion = false, onExit, deferFit = fal
     await document.fonts?.ready;
     print();
   }
-  on(window, 'beforeprint', () => loadAll());
+  on(window, 'beforeprint', () => {
+    printing = true;
+    loadAll();
+  });
+  on(window, 'afterprint', () => {
+    printing = false;
+    if (flow !== mq.matches) setMode();
+  });
 
   // 휠 한 번에 한 장(트랙패드 관성이 이어지는 동안은 잠근다)
   let acc = 0;

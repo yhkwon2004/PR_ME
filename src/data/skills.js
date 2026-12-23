@@ -63,7 +63,9 @@ const RAW = [
   { d: 'robotics', name: '조작 인터페이스 (앱)', en: 'Control App', re: /앱 기반 조작|조작 앱/ },
   { d: 'robotics', name: '4족 보행', en: 'Quadruped', re: /4족/, state: 'explore' },
   { d: 'robotics', name: '로봇팔 · 매니퓰레이터', en: 'Manipulator', re: /로봇팔/, state: 'explore' },
-  { d: 'robotics', name: '휴머노이드', en: 'Humanoid', re: null, state: 'explore', note: '다음 탐구 분야 — 아직 기록된 프로젝트는 없습니다' },
+  { d: 'robotics', name: '강화학습 (PPO)', en: 'Reinforcement Learning', re: /PPO|강화학습/, state: 'explore' },
+  { d: 'robotics', name: 'Isaac Sim · Isaac Lab', en: 'Isaac', re: /Isaac (?:Sim|Lab)/, state: 'explore' },
+  { d: 'robotics', name: '휴머노이드', en: 'Humanoid', re: /휴머노이드/, state: 'explore', note: '시뮬레이션에서 보행 학습 환경을 구성' },
 
   // ── AI · 비전 · 데이터 ──
   { d: 'ai', name: 'Python', en: 'Python', re: /Python|pymysql/, note: '인공지능 · 객체탐지 · 자율주행 소프트웨어 제작' },
@@ -71,7 +73,9 @@ const RAW = [
   { d: 'ai', name: '포즈 · 관절 추정', en: 'Pose Estimation', re: /MoveNet|키포인트/ },
   { d: 'ai', name: '인스턴스 세그멘테이션', en: 'Segmentation', re: /Segmentation|세그멘테이션/ },
   { d: 'ai', name: '딥러닝 (Keras · PyTorch)', en: 'Deep Learning', re: /Keras|PyTorch|TensorFlow|딥러닝|전이 학습/ },
-  { d: 'ai', name: 'LLM · 자연어 처리', en: 'LLM · NLP', re: /LLM|NLP|형태소|AI SDK/ },
+  { d: 'ai', name: '광류 · 움직임 추정', en: 'Optical Flow', re: /광류/ },
+  { d: 'ai', name: '모방 학습', en: 'Imitation Learning', re: /모방 학습/ },
+  { d: 'ai', name: 'LLM · 자연어 처리', en: 'LLM · NLP', re: /LLM|NLP|형태소|AI SDK/, not: ['excel-rnd-agent'] },
   { d: 'ai', name: '음성 합성 (GAN-TTS)', en: 'TTS', re: /TTS/ },
   { d: 'ai', name: '이미지 포렌식', en: 'Image Forensics', re: /PRNU|ELA·DCT|\bELA\b/ },
   { d: 'ai', name: '머신러닝 (RandomForest)', en: 'Machine Learning', re: /RandomForest|SGDClassifier/ },
@@ -109,6 +113,7 @@ const RAW = [
   { d: 'software', name: 'Java', en: 'Java', re: /\bJava\b(?!Script)/ },
   { d: 'software', name: 'C# · Unity', en: 'C# · Unity', re: /C#|Unity/, note: 'VR 기기 활용 프로그램 · Unity FPS 게임 제작' },
   { d: 'software', name: 'Swift (iOS)', en: 'Swift', re: /Swift\b/ },
+  { d: 'software', name: 'Kotlin · Jetpack Compose', en: 'Kotlin', re: /Kotlin|Jetpack Compose/ },
   { d: 'software', name: 'Android · Flutter', en: 'Mobile App', re: /Android|안드로이드|Flutter/ },
   { d: 'software', name: 'Streamlit 대시보드', en: 'Streamlit', re: /Streamlit/ },
   { d: 'software', name: '크롤링 · ETL', en: 'Crawling', re: /크롤링|Selenium|BeautifulSoup/ },
@@ -119,7 +124,7 @@ const RAW = [
   // ── 기획 · 창업 ──
   // 링거폴대의 간호사 인터뷰 · 설문은 팀 활동(본인 역할은 F/W · PCB) — 근거로 세지 않는다
   { d: 'product', name: '현장 조사 · 인터뷰', en: 'User Research', re: /인터뷰|현장 조사|설문/, not: ['iot-iv-pole'] },
-  { d: 'product', name: '시제품 제작', en: 'Prototyping', re: /시제품/ },
+  { d: 'product', name: '시제품 제작', en: 'Prototyping', re: /시제품/, not: ['excel-rnd-agent'] },
   { d: 'product', name: '업사이클 사업화', en: 'Upcycling', re: /업사이클|폐키보드|폐플라스틱/ },
   { d: 'product', name: '팀 리드 · 협업 조율', en: 'Team Lead', re: /팀장|모임을 직접 주선/ },
   { d: 'product', name: '사업 모델 설계', en: 'Business Model', re: /B2B|B2C|크라우드펀딩/, awards: ['PSST', '실전 SW창업', '내 돈예산', '기업분석'] },
@@ -175,10 +180,10 @@ export const DOMAIN_SKILLS = DOMAINS.map((d) => {
 
 // 이력서용 기술 스택 — 다룰 수 있는 언어 · 툴을 분야별 한 줄로(이름은 위 기술 목록 그대로, 근거 수는 SKILLS에서 센다)
 const STACK_DEFS = [
-  { id: 'lang', ko: '언어', en: 'Languages', of: ['Python', 'C / C++', 'Java', 'TypeScript', 'C# · Unity', 'Swift', 'SQL'] },
+  { id: 'lang', ko: '언어', en: 'Languages', of: ['Python', 'C / C++', 'Java', 'Kotlin', 'TypeScript', 'C# · Unity', 'Swift', 'SQL'] },
   { id: 'ai', ko: 'AI · 데이터', en: 'AI · Data', of: ['Deep Learning', 'YOLO', 'LLM · NLP', 'Pose Estimation', 'Segmentation', 'Data Analysis'] },
   { id: 'hw', ko: '임베디드 · 회로', en: 'Embedded', of: ['ESP32', 'Arduino', 'Altium PCB', 'Sensors', 'Firmware', 'IoT'] },
-  { id: 'robot', ko: '로봇 · 자율주행 · 드론', en: 'Robotics', of: ['ROS 2', 'Nav2', 'Simulation', 'CARLA', 'AirSim', 'Pixhawk', 'Mission Planner'] },
+  { id: 'robot', ko: '로봇 · 자율주행 · 드론', en: 'Robotics', of: ['ROS 2', 'Nav2', 'Simulation', 'CARLA', 'AirSim', 'Isaac', 'Pixhawk', 'Mission Planner'] },
   { id: 'web', ko: '웹 · 앱 · 서버', en: 'Web · App', of: ['Next.js', 'Supabase', 'FastAPI', 'Mobile App', 'Streamlit', 'AWS', 'Linux', 'Git'] },
   { id: 'cad', ko: '설계 · 제작 툴', en: 'CAD · Tools', of: ['Fusion 360', 'Inventor', 'CATIA', '3D Printing', 'UI/UX', 'Office'] },
 ];

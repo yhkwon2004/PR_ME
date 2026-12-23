@@ -1180,6 +1180,17 @@
   font-size: 10.5px;
   letter-spacing: 0.06em;
 }
+/* 저장소 원본에서 그대로 옮긴 코드 — 다시 구현한 코드와 가른다 */
+.al-orig {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(124, 196, 255, 0.16);
+  color: var(--cyan, #7cc4ff);
+  font-family: var(--sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 .al-cmd {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1534,6 +1545,225 @@
 }
 @media print {
   .dt-terms {
+    display: none;
+  }
+}
+
+/* ── 움직이는 설명 화면(ui/demo.js · src/demos/) ─────────────────────────
+   알고리즘을 브라우저에서 실제로 계산해 한 단계씩 보여 주는 그림. 머리(이름 · 설명용) → 그림 → 재생 줄 → 지금 값 */
+.dm {
+  margin: 0 0 26px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #0a0f17;
+  overflow: hidden;
+}
+.dm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.dm-tag {
+  font-size: 13px;
+  font-weight: 700;
+  color: #7cc4ff;
+}
+.dm-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fg);
+  word-break: keep-all;
+}
+.dm-kind {
+  margin-left: auto;
+  padding: 2px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+.dm-stage {
+  position: relative;
+  aspect-ratio: 2.35;
+}
+.dm-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.dm.is-ready canvas {
+  opacity: 1;
+}
+.dm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 18px 8px;
+}
+.dm-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.dm-play:hover {
+  border-color: #7cc4ff;
+  background: rgba(124, 196, 255, 0.12);
+}
+.dm-play i {
+  width: 13px;
+  height: 15px;
+  background: currentColor;
+  clip-path: polygon(8% 0, 100% 50%, 8% 100%);
+}
+.dm-play[data-s='on'] i {
+  clip-path: polygon(0 0, 35% 0, 35% 100%, 65% 100%, 65% 0, 100% 0, 100% 100%, 0 100%);
+}
+.dm-play[data-s='end'] i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  background: none;
+  clip-path: none;
+}
+.dm-seek {
+  flex: 1 1 180px;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  accent-color: #7cc4ff;
+  cursor: pointer;
+}
+.dm-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.dm-pick:empty {
+  display: none;
+}
+.dm-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.dm-opts span {
+  margin-right: 4px;
+}
+.dm-opts button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--fg-2);
+  font: 600 13px/1 var(--sans);
+  cursor: pointer;
+}
+.dm-opts button[aria-pressed='true'] {
+  border-color: #7cc4ff;
+  background: rgba(124, 196, 255, 0.14);
+  color: var(--fg);
+}
+.dm-read {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px 18px;
+  min-height: 46px;
+  margin: 0;
+  padding: 4px 18px 14px;
+}
+.dm-read dt {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.dm-read dd {
+  margin: 1px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+  word-break: keep-all;
+}
+.dm figcaption {
+  margin: 0;
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--muted);
+  word-break: keep-all;
+}
+@media (pointer: coarse) {
+  .dm-opts button {
+    min-height: 42px;
+  }
+}
+@media (max-width: 680px) {
+  .dm-head,
+  .dm-bar,
+  .dm-read,
+  .dm figcaption {
+    padding-left: 13px;
+    padding-right: 13px;
+  }
+  .dm-read {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* 태블릿 세로: 넓은 그림을 줄이면 글자가 8px까지 작아진다 — 휴대폰용 세로 그림을 왼쪽에, 값 · 고르기 · 설명을 오른쪽에 */
+@media (min-width: 641px) and (max-width: 900px) and (min-height: 561px) {
+  :is(.pg-detail, .is-flow) .dm {
+    display: grid;
+    grid-template-columns: 450px minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+  :is(.pg-detail, .is-flow) .dm-head {
+    grid-column: 1 / -1;
+  }
+  :is(.pg-detail, .is-flow) .dm-stage {
+    grid-area: 2 / 1 / 5 / 2;
+    align-self: start;
+  }
+  :is(.pg-detail, .is-flow) .dm-bar {
+    grid-area: 2 / 2;
+    align-content: start;
+    border-left: 1px solid var(--line);
+  }
+  :is(.pg-detail, .is-flow) .dm-read {
+    grid-area: 3 / 2;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding-top: 14px;
+    border-left: 1px solid var(--line);
+  }
+  :is(.pg-detail, .is-flow) .dm figcaption {
+    grid-area: 4 / 2;
+    border-left: 1px solid var(--line);
+  }
+}
+@media print {
+  .dm-bar {
     display: none;
   }
 }

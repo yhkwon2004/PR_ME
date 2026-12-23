@@ -1,0 +1,100 @@
+{
+  "items": [
+    {
+      "title": "발밑 지형을 기준으로 한 골반 높이 종료 판정",
+      "en": "Terrain-Relative Pelvis-Height Termination",
+      "lead": "Isaac Lab에 있는 판정은 월드 z를 그대로 비교합니다. 움푹한 지형에서는 똑바로 서 있어도 z가 낮아 곧바로 끝납니다. 이 함수는 높이 스캐너가 맞은 점들의 평균을 땅 높이로 삼아, 골반이 발밑 땅에서 0.6 m보다 낮을 때만 종료합니다.",
+      "require": [
+        "골반의 월드 높이 $z_n$,  환경 $n$의 원점 높이 $o_n$",
+        "높이 스캐너의 광선이 맞은 점 높이 $h_{n,k}$ — 빗나간 광선은 유한하지 않은 값,  하한 $z_{min} = 0.6$ m"
+      ],
+      "ensure": [
+        "환경마다 종료 여부 $done_n ∈ \\{0, 1\\}$"
+      ],
+      "eqs": [
+        { "m": "$g_n = (1 / c_n) Σ_{k ∈ V} h_{n,k}$,  $V = \\{k : h_{n,k}$ 유한$\\}$,  $c_n = |V|$", "label": "발밑 땅 높이" },
+        { "m": "$g_n = o_n$  ($c_n = 0$ 또는 스캐너 없음)", "label": "평지 · 맞은 점이 없을 때" },
+        { "m": "$done_n = [z_n − g_n < z_{min}]$", "label": "종료 판정" }
+      ],
+      "lines": [
+        { "t": "**procedure** HeightBelow($z$, $o$, $z_{min}$)", "i": 0 },
+        { "t": "$g_n ← o_n$ $∀n$", "i": 1, "c": "평지 과제에는 스캐너가 없음" },
+        { "t": "**if** 장면에 높이 스캐너가 있으면 **then**", "i": 1 },
+        { "t": "$V ← \\{k : h_{n,k}$ 유한$\\}$;  $c_n ← |V|$", "i": 2, "c": "환경 $n$마다" },
+        { "t": "$m_n ← Σ_{k ∈ V} h_{n,k} / max(c_n, 1)$", "i": 2, "c": "0으로 나누지 않게" },
+        { "t": "**if** $c_n > 0$ **then** $g_n ← m_n$", "i": 2, "c": "식 (1)" },
+        { "t": "**return** $z_n − g_n < z_{min}$", "i": 1, "c": "식 (3), 환경 전체를 한 번에" }
+      ],
+      "code": {
+        "file": "src/mdp.py",
+        "lines": "15-37",
+        "repo": "https://github.com/yhkwon2004/isaac-sim-_2026_test1/blob/d141543840a701e0cecc2399bdab50afcf1dfd5f/source/walker_e_lab/src/walker_e_lab/tasks/locomotion/mdp.py",
+        "title": "root_height_above_terrain_below() — 땅 높이 계산과 비교"
+      },
+      "note": "하한 0.6 m는 rough_env_cfg.py의 MIN_PELVIS_HEIGHT입니다. Isaac Lab이 있어야 도는 코드라 실행 결과는 싣지 않습니다."
+    },
+    {
+      "title": "넘어짐을 정하는 세 가지 종료 조건",
+      "en": "Fall Terminations: Contact, Pelvis Height, Tilt",
+      "lead": "처음에는 골반과 몸통이 닿을 때만 끝냈고, 정책은 바닥에 앉아 버티는 법을 배웠습니다. 다리와 팔까지 발이 아닌 링크의 접촉을 넘어짐으로 보고, 접촉 감지와 상관없는 높이 · 기울기 판정을 더했습니다.",
+      "require": [
+        "링크 $j$의 접촉력 $F_j$,  발을 뺀 링크 집합 $B$ — 골반 · 몸통 · 엉덩이 · 무릎 · 어깨 · 팔꿈치 · 손목",
+        "골반 높이 $z$,  발밑 땅 높이 $g$,  골반 좌표계에서 본 중력 방향의 z 성분 $γ_z$"
+      ],
+      "ensure": [
+        "에피소드 종료 여부와 종료 벌점"
+      ],
+      "eqs": [
+        { "m": "$fall = [∃j ∈ B : |F_j| > 1] ∨ [z − g < 0.6] ∨ [acos(−γ_z) > 1.0]$", "label": "접촉 [N] · 높이 [m] · 기울기 [rad]" },
+        { "m": "$R_t = Δt · Σ_k w_k f_k$", "label": "보상 합 — 넘어지면 가중치 −200 항이 켜짐" }
+      ],
+      "lines": [
+        { "t": "**for each** 제어 스텝 **do**", "i": 0, "c": "0.02 s" },
+        { "t": "$contact ← max_{j ∈ B} |F_j| > 1$", "i": 1, "c": "식 (4), 발은 $B$에 없음" },
+        { "t": "$low ← z − g < 0.6$", "i": 1, "c": "발밑 지형 기준" },
+        { "t": "$tipped ← acos(−γ_z) > 1.0$", "i": 1, "c": "약 57°" },
+        { "t": "**if** $contact ∨ low ∨ tipped$ **then**", "i": 1 },
+        { "t": "종료 벌점 $−200$을 켜고 환경을 다시 시작", "i": 2, "c": "시간이 다 된 종료는 벌점 없음" },
+        { "t": "**else** 생존 보너스 $+0.5$를 켬", "i": 1, "c": "일찍 끝내는 쪽이 이득이 되지 않게" }
+      ],
+      "code": {
+        "file": "src/rough_env_cfg.py",
+        "lines": "110-123",
+        "repo": "https://github.com/yhkwon2004/isaac-sim-_2026_test1/blob/d141543840a701e0cecc2399bdab50afcf1dfd5f/source/walker_e_lab/src/walker_e_lab/tasks/locomotion/rough_env_cfg.py",
+        "title": "WalkerERoughEnvCfg — 보상 조정과 종료 조건"
+      },
+      "note": "접촉력 기준 1 N · 제어 스텝 0.02 s · Δt를 곱하는 합 · 기울기 식은 Isaac Lab v3.0.0의 기본 구현에서 온 값입니다. 벌점 −200과 생존 보너스 +0.5는 같은 파일 31–33줄에 있습니다. Isaac Lab이 있어야 도는 코드라 실행 결과는 싣지 않습니다."
+    },
+    {
+      "title": "기본 자세에서 벗어난 만큼만 명령하는 관절 목표",
+      "en": "Joint-Position Targets around a Default Crouch with PD Drives",
+      "lead": "정책의 출력은 토크가 아니라 관절 위치 목표입니다. 살짝 앉은 기본 자세에 행동을 0.25배로 더하고, 시뮬레이터의 PD 구동이 그 각도를 따라갑니다. 배율이 0.5였을 때는 학습 초반의 무작위 행동에 로봇이 약 0.5초 만에 무너졌습니다.",
+      "require": [
+        "정책의 행동 $a_j$,  기본 자세 $q_j^0$ — 엉덩이 pitch −0.5 · 무릎 1.0 · 발목 pitch −0.5 rad",
+        "관절별 이득 $(k_p, k_d)$와 토크 한계 $τ_{max}$"
+      ],
+      "ensure": [
+        "관절 토크 $τ_j$"
+      ],
+      "eqs": [
+        { "m": "$q_j^{*} = q_j^0 + 0.25 · a_j$", "label": "관절 위치 목표 [rad]" },
+        { "m": "$τ_j = k_p (q_j^{*} − q_j) − k_d q̇_j$,  $|τ_j| ≤ τ_{max}$", "label": "PD 구동" }
+      ],
+      "lines": [
+        { "t": "골반을 0.9 m에 두고 $q ← q^0$으로 시작", "i": 0, "c": "발이 땅에 막 닿는 높이" },
+        { "t": "**for each** 제어 스텝 **do**", "i": 0, "c": "0.02 s" },
+        { "t": "$a ← π(관측)$", "i": 1, "c": "PPO 정책의 출력" },
+        { "t": "$q^{*} ← q^0 + 0.25 · a$", "i": 1, "c": "식 (6), 처음에는 0.5" },
+        { "t": "**for each** 물리 스텝 **do**", "i": 1, "c": "0.005 s, 제어 스텝마다 4번" },
+        { "t": "$τ ← k_p (q^{*} − q) − k_d q̇$를 $±τ_{max}$로 제한", "i": 2, "c": "식 (7), 물리 엔진이 풂" }
+      ],
+      "code": {
+        "file": "src/walker_e.py",
+        "lines": "82-103",
+        "repo": "https://github.com/yhkwon2004/isaac-sim-_2026_test1/blob/d141543840a701e0cecc2399bdab50afcf1dfd5f/source/walker_e_lab/src/walker_e_lab/assets/walker_e.py",
+        "title": "WALKER_E_CFG — 다리 관절의 토크 한계 · kp · kd"
+      },
+      "note": "다리와 팔의 이득은 UBTECH의 TienKung-Lab 값을 따랐고, 발목만 시뮬레이션에서 버티도록 높였습니다(pitch 30 → 100, roll 16.8 → 50). 배율 0.25는 rough_env_cfg.py 101줄에 있습니다. 제어 주기는 Isaac Lab v3.0.0의 기본값입니다. 식 (7)은 물리 엔진 안에서 음함수로 풀리므로 뜻을 적은 식입니다."
+    }
+  ]
+}

@@ -2253,7 +2253,7 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
 }
 
 /* 화면 아래쪽 구획은 가까워질 때 그린다(content-visibility) — 페이지를 열 때 배치 · 그리기를 앞부분만. 크기는 미리 어림하고
-   (auto: 한 번 그린 뒤에는 그 크기를 기억한다), 그림자 · 들림이 잘리지 않게 그리기 경계를 넉넉히. 기술 노트(TECH NOTES)는 늘 그린다.
+   (auto: 한 번 그린 뒤에는 그 크기를 기억한다), 그림자 · 들림이 잘리지 않게 그리기 경계를 넉넉히. 기술 노트는 풀이 · 알고리즘(코드) 한 덩어리씩.
    #자리로 옮기거나 뒤로 가기로 돌아올 때는 잠깐 모두 그려 정확히 잰다(.cv-off, site.js renderAll) */
 @supports (content-visibility: auto) {
   .pg-detail :is(.d-awards, .d-videos, .d-gallery, .d-press, .d-links, .d-next),
@@ -2284,6 +2284,25 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
   .pg-detail .d-links {
     contain-intrinsic-size: auto 80px;
   }
+  .pg-detail :is(.dt-sec, .al-item, .dt-arch, .dt-rec, .dt-terms) {
+    content-visibility: auto;
+    overflow-clip-margin: 48px;
+  }
+  .pg-detail .dt-sec {
+    contain-intrinsic-size: auto 740px;
+  }
+  .pg-detail .al-item {
+    contain-intrinsic-size: auto 1120px;
+  }
+  .pg-detail .dt-arch {
+    contain-intrinsic-size: auto 620px;
+  }
+  .pg-detail .dt-rec {
+    contain-intrinsic-size: auto 220px;
+  }
+  .pg-detail .dt-terms {
+    contain-intrinsic-size: auto 100px;
+  }
   .pg-detail .d-next {
     contain-intrinsic-size: auto 73vh;
   }
@@ -2298,6 +2317,12 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
     }
     .pg-detail .d-links {
       contain-intrinsic-size: auto 132px;
+    }
+    .pg-detail .al-item {
+      contain-intrinsic-size: auto 2170px;
+    }
+    .pg-detail .dt-terms {
+      contain-intrinsic-size: auto 210px;
     }
     .pg-detail .d-next {
       contain-intrinsic-size: auto 55vh;
@@ -2329,4 +2354,250 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
   .page * {
     content-visibility: visible !important;
   }
+}
+
+/* 발표 슬라이드 · 용어집 주소로 바로 들어왔을 때, 그 화면이 오기 전까지(vite.config.js가 HTML에 써 둔다) — 금방 오면 보이지 않게 조금 늦게 */
+.page-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: rgba(214, 228, 245, 0.72);
+  font: 500 15px/1.6 var(--sans);
+  animation: page-wait 0.4s 0.5s both;
+}
+@keyframes page-wait {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 작품 · 수상 · 스킬 페이지: 읽은 만큼 차는 막대와 맨 위로 버튼 */
+.pg-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--cyan), var(--orange));
+  transform: scaleX(var(--sp, 0));
+  transform-origin: left;
+  pointer-events: none;
+}
+.to-top {
+  position: fixed;
+  right: calc(var(--pad) + 4px);
+  bottom: 24px;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: rgba(5, 7, 12, 0.82);
+  color: var(--fg);
+  font-size: 16px;
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  transition:
+    opacity 0.35s,
+    transform 0.4s var(--ease),
+    border-color 0.3s;
+}
+.to-top.is-on {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+/* 크게 보기(라이트박스)가 열려 있으면 비켜 준다(같은 층이라 위에 그려져 뒤 페이지를 올려 버렸다) */
+body.lightbox-open .to-top {
+  opacity: 0;
+  pointer-events: none;
+}
+.to-top:hover,
+.to-top:focus-visible {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+@media (max-width: 820px), (orientation: portrait) and (max-width: 1100px) {
+  .to-top {
+    bottom: 18px;
+    width: 42px;
+    height: 42px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .to-top {
+    transition: opacity 0.2s;
+  }
+}
+
+/* ── 구역 바로가기(ui/toc.js) ─────────────────────────────
+   넓은 화면: 왼쪽 여백의 눈금 목록 — 여백이 좁으면(1180 ~ 1439) 눈금만 두고 손이 갈 때 이름을 편다.
+   좁은 화면: 아래 가운데 '지금 구역' 단추 → 누르면 목록 */
+.toc {
+  position: fixed;
+  z-index: 60;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.3s,
+    visibility 0.3s;
+}
+.toc.is-on {
+  opacity: 1;
+  visibility: visible;
+}
+body.lightbox-open .toc {
+  opacity: 0;
+  visibility: hidden;
+}
+.toc-l {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toc button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.toc-now,
+.toc-l button {
+  border: 0;
+  background: none;
+}
+@media (min-width: 1180px) and (min-height: 561px) {
+  .toc {
+    top: 50%;
+    left: calc(var(--pad) - 6px);
+    transform: translateY(-50%);
+  }
+  .toc-now {
+    display: none;
+  }
+  .toc-l button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 32px;
+    padding: 0 8px 0 6px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    transition: color 0.2s;
+  }
+  .toc-l button::before {
+    content: '';
+    width: 14px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.55;
+    transition:
+      width 0.25s var(--ease),
+      opacity 0.2s;
+  }
+  .toc-l button:hover,
+  .toc-l button:focus-visible {
+    color: var(--fg);
+  }
+  .toc-l [aria-current] {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .toc-l [aria-current]::before {
+    width: 22px;
+    background: var(--cyan);
+    opacity: 1;
+  }
+}
+@media (min-width: 1180px) and (max-width: 1439px) and (min-height: 561px) {
+  .toc-l button span {
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .toc:is(:hover, :focus-within) .toc-l {
+    border-radius: 12px;
+    background: rgba(5, 7, 12, 0.92);
+    box-shadow: 0 0 0 1px var(--line-2);
+  }
+  .toc:is(:hover, :focus-within) .toc-l button span {
+    opacity: 1;
+  }
+  .toc:not(:hover, :focus-within) .toc-l button {
+    width: 34px;
+    overflow: hidden;
+  }
+}
+@media (max-width: 1179px), (max-height: 560px) {
+  .toc {
+    left: 50%;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+  }
+  .toc.is-away:not(.is-open, :focus-within) {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .toc-now {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 44px;
+    padding: 0 18px 0 15px;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    background: rgba(5, 7, 12, 0.9);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .toc-now i {
+    width: 14px;
+    height: 10px;
+    background: linear-gradient(currentColor 0 0) 0 0 / 14px 2px, linear-gradient(currentColor 0 0) 0 4px / 10px 2px, linear-gradient(currentColor 0 0) 0 8px / 14px 2px;
+    background-repeat: no-repeat;
+    opacity: 0.8;
+  }
+  .toc-l {
+    position: absolute;
+    left: 50%;
+    bottom: 54px;
+    display: none;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2px;
+    width: min(320px, calc(100vw - 32px));
+    max-height: 60vh;
+    padding: 8px;
+    overflow-y: auto;
+    border: 1px solid var(--line-2);
+    border-radius: 18px;
+    background: #0b0f17;
+    transform: translateX(-50%);
+  }
+  .toc.is-open .toc-l {
+    display: grid;
+  }
+  .toc-l button {
+    width: 100%;
+    height: 46px;
+    padding: 0 14px;
+    border-radius: 12px;
+    font-size: 15px;
+    text-align: left;
+    color: var(--fg-2);
+  }
+  .toc-l [aria-current] {
+    background: rgba(94, 242, 255, 0.12);
+    font-weight: 600;
+    color: var(--cyan);
+  }
+}
+.toc :focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
 }

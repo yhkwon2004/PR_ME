@@ -351,7 +351,7 @@ export function bindGlossary(root, list, { go, flash, copyText }) {
   });
 
   // 용어 링크(목차 · 이어진 용어): 걸러 보는 중이라 그 용어가 숨어 있으면 먼저 전체로(누른 링크는 site.js가 #id로 옮긴다)
-  root.addEventListener('click', (e) => {
+  const onClick = (e) => {
     const a = e.target.closest('a[data-term]');
     if (a) {
       const it = items.find((x) => x.e.id === a.dataset.term);
@@ -364,7 +364,8 @@ export function bindGlossary(root, list, { go, flash, copyText }) {
       const url = `${location.origin}/glossary#${cp.dataset.copyTerm}`;
       copyText(url).then((ok) => flash(ok ? `이 용어의 링크를 복사했어요 — ${url.replace(/^https?:\/\//, '')}` : `복사하지 못했어요 — ${url}`));
     }
-  });
+  };
+  root.addEventListener('click', onClick);
 
   // 지금 읽는 용어를 목차에 표시(넓은 화면은 목차를 그 자리로 굴린다)
   let currentId = '';
@@ -408,6 +409,7 @@ export function bindGlossary(root, list, { go, flash, copyText }) {
       io.disconnect();
       clearTimeout(srT);
       document.removeEventListener('pointerdown', outside, true);
+      root.removeEventListener('click', onClick); // root는 계속 남는 상자라 떼지 않으면 떠난 용어집이 메모리에 쌓인다
     },
   };
 }

@@ -2639,6 +2639,10 @@ button.aw-sheet:focus-visible {
     height: 58%;
   }
 }
+/* 통째로 보이는 그림(화면 · 도면)은 아래 절반까지 그늘에 잠기지 않게 — 그늘은 글 자리에서만 진해진다 */
+.w-card .card-media:has(> img.is-contain) .card-shade {
+  background: linear-gradient(180deg, rgba(4, 6, 10, 0.66) 0%, rgba(4, 6, 10, 0.12) 13%, rgba(4, 6, 10, 0.12) 62%, rgba(4, 6, 10, 0.86) 78%, rgba(4, 6, 10, 0.97) 100%);
+}
 /* 카드 위 분야 이름: 두 줄로 넘쳐 그림 위에 얹히지 않게 한 줄 말줄임(배지가 있으면 배지 앞에서 끊는다) */
 .w-card .card-top .card-cat {
   min-width: 0;

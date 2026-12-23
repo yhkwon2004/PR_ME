@@ -1,0 +1,286 @@
+{
+  "items": [
+    {
+      "title": "기어 신호로 운행을 열고 닫는 상태 기계",
+      "en": "Trip Segmentation from Gear and Odometer Samples",
+      "lead": "차량 표본(시각 · 기어 · 계기판) 하나를 받을 때마다 운행을 시작 · 갱신 · 저장 · 폐기 가운데 하나로 넘깁니다. P를 벗어나면 운행을 열고 P로 돌아오면 닫습니다. 표본이 10분 넘게 끊긴 운행은 마지막으로 확인한 시각에서 닫고, 새 표본을 처음부터 다시 봅니다.",
+      "require": [
+        "열린 운행 $R$ (없으면 $∅$) — 시작 시각 · 계기판 $(t_0, o_0)$, 끝 계기판 $o_e$, 마지막 갱신 $t_u$, 시연 여부 $m_R$",
+        "표본 $s = (t, g, o, m)$ — 시각, 기어 $g ∈$ {PARK, MOVING, UNKNOWN}, 계기판 $o$ [km], 시연 여부 $m$",
+        "$D_{min}$ = 0.1 km, $T_{min}$ = 180 s, $T_{stale}$ = 600 s"
+      ],
+      "ensure": [
+        "변화 목록 — `Started` · `Progress` · `Finished` · `Discarded` 가운데 0 ~ 2개",
+        "성질: 운행 중 끝 계기판 $o_e$는 줄지 않음 — 더 낮은 값은 무시"
+      ],
+      "eqs": [
+        {
+          "m": "$끊김 ⇔ m ≠ m_R ∨ t − t_u > T_{stale}$",
+          "label": "이어 쓰지 않는 조건"
+        },
+        {
+          "m": "$d = max(0, o_e − o_0)$,  $T = max(0, t_e − t_0)$",
+          "label": "주행 거리 · 시간"
+        },
+        {
+          "m": "$폐기 ⇔ d < D_{min} ∧ T < T_{min}$",
+          "label": "짧은 움직임"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** AdvanceTrip($R$, $s$)",
+          "i": 0
+        },
+        {
+          "t": "**if** $g$ = UNKNOWN **or** ($R ≠ ∅$ **and** $t < t_u$) **then return** $∅$",
+          "i": 1,
+          "c": "모르는 기어 · 지난 표본"
+        },
+        {
+          "t": "**if** $o$가 없거나 $[0, 10^7]$ km 밖 **then return** $∅$",
+          "i": 1
+        },
+        {
+          "t": "**if** $R ≠ ∅$ **and** 끊김 **then**",
+          "i": 1,
+          "c": "식 (1)"
+        },
+        {
+          "t": "$t_e ← t_u$로 $R$을 닫고 `recovered` 표시",
+          "i": 2
+        },
+        {
+          "t": "**return** Finished($R$) + AdvanceTrip($∅$, $s$)",
+          "i": 2
+        },
+        {
+          "t": "**if** $R = ∅$ **then return** $g$ = MOVING이면 Started($t$, $o$), 아니면 $∅$",
+          "i": 1
+        },
+        {
+          "t": "$o_e ← max(o_e, o)$;  $t_u ← max(t_u, t)$",
+          "i": 1,
+          "c": "주소 · 목적지 · 통행도 갱신"
+        },
+        {
+          "t": "**if** $g ≠$ PARK **then return** Progress($R$)",
+          "i": 1
+        },
+        {
+          "t": "$t_e ← max(t_0, t)$",
+          "i": 1
+        },
+        {
+          "t": "**if** $d < D_{min}$ **and** $T < T_{min}$ **then return** Discarded($R$)",
+          "i": 1,
+          "c": "식 (3)"
+        },
+        {
+          "t": "**return** Finished($R$)",
+          "i": 1
+        }
+      ],
+      "code": {
+        "file": "src/TripLog.kt",
+        "lines": "185-208",
+        "repo": "https://github.com/yhkwon2004/sharemate-fleet-logbook/blob/b3fb7d60c68036347eff41127d0ad0250b0dfc82/app/src/main/java/ai/sharemate/app/TripLog.kt",
+        "title": "표본 하나로 운행을 한 단계 넘기는 함수 advanceTrip"
+      },
+      "note": "기어 D · R · N은 모두 MOVING으로 봅니다. 주행 중에는 60초 또는 1 km마다 저장하므로, 앱이 멈췄다 켜져도 저장해 둔 운행을 이 함수가 이어받거나 닫습니다. 거리가 거의 없어도 3분 이상 이어진 기록은 0 km 운행으로 남겨 사람이 확인하게 합니다. 단위 테스트와 에뮬레이터로 확인했고, 실제 차량에서는 확인하지 않았습니다."
+    },
+    {
+      "title": "카드 결제와 운행을 근거 점수로 짝짓기",
+      "en": "Evidence-Scored Matching of Card Charges to Trips",
+      "lead": "카드 승인의 시각 · 금액 · 가맹점을 차량이 남긴 운행 · 정차 · 톨게이트 통과와 견줍니다. 시간 창에 든 운행마다 근거 점수를 더합니다. 1위 점수가 충분히 높고 2위와 충분히 벌어졌을 때만 비용을 자동으로 적고, 애매하면 사람에게 묻습니다.",
+      "require": [
+        "결제 $c$ — 시각 $t_c$, 금액 $a$, 종류 $k$, 카드 끝 4자리, 시각까지 아는지 여부",
+        "차량 기록 $D$ — 운행(진행 중 포함, 톨게이트 통과 시각 $t_g$ · 예상요금 $f$), 주유 · 충전 정차, 등록한 법인카드",
+        "$S_{auto}$ = 70, $S_{lead}$ = 15, $S_{review}$ = 40"
+      ],
+      "ensure": [
+        "후보 목록 $C$ — 점수가 높은 순서 $s_1 ≥ s_2 ≥ …$",
+        "자동 반영할 후보 $w$ 또는 $∅$ — $∅$이고 $s_1 ≥ S_{review}$이면 ‘확인 필요’로 남김"
+      ],
+      "eqs": [
+        {
+          "m": "$s = b + 15·[종류를 앎] + 15·[등록 카드] + e$",
+          "label": "근거 점수"
+        },
+        {
+          "m": "$e_{toll} = 20·[|t_g − t_c| ≤ 15분] + 20·[|f − a| ≤ max(100, f/10)]$",
+          "label": "통행료의 근거"
+        },
+        {
+          "m": "$w = c_1 ⇔ s_1 ≥ S_{auto} ∧ s_1 − s_2 ≥ S_{lead}$",
+          "label": "자동 반영 조건"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** MatchCharge($c$, $D$)",
+          "i": 0
+        },
+        {
+          "t": "**if** $k$ = 통행료 **then** $C ←$ Tolls($c$)",
+          "i": 1,
+          "c": "출발 −5분 ~ 도착 +10분"
+        },
+        {
+          "t": "**else if** $k ∈$ {주차, 정비} **then** $C ←$ Parking($c$)",
+          "i": 1,
+          "c": "도착 −1분 ~ 다음 출발 +15분, 없으면 +24시간"
+        },
+        {
+          "t": "**else if** $k ∈$ {주유, 충전} **then**",
+          "i": 1
+        },
+        {
+          "t": "$C ←$ Stops($c$)",
+          "i": 2,
+          "c": "정차 시작 −10분 ~ 끝 +30분"
+        },
+        {
+          "t": "**if** $C = ∅$ **then** $C ←$ Trips($c$)",
+          "i": 2,
+          "c": "출발 −5분 ~ 도착 +30분"
+        },
+        {
+          "t": "**else** $C ←$ Stops($c$)",
+          "i": 1,
+          "c": "종류를 모르는 결제"
+        },
+        {
+          "t": "같은 (운행, 정차)는 최고 점수만 남기고 점수순으로 정렬",
+          "i": 1
+        },
+        {
+          "t": "**if** 날짜만 아는 결제 **and** $|C| = 1$ **then** $s_1 ← s_1 + 10$",
+          "i": 1
+        },
+        {
+          "t": "**if** $s_1 ≥ S_{auto}$ **and** $s_1 − s_2 ≥ S_{lead}$ **then return** $C$, $c_1$",
+          "i": 1,
+          "c": "식 (6), 2위가 없으면 $s_2 = 0$"
+        },
+        {
+          "t": "**return** $C$, $∅$",
+          "i": 1
+        }
+      ],
+      "code": {
+        "file": "src/CardMatch.kt",
+        "lines": "196-212",
+        "repo": "https://github.com/yhkwon2004/sharemate-fleet-logbook/blob/b3fb7d60c68036347eff41127d0ad0250b0dfc82/app/src/main/java/ai/sharemate/app/CardMatch.kt",
+        "title": "종류별 후보 찾기 → 순위 → 자동 반영 판정"
+      },
+      "note": "기본 점수 b는 시각을 아는 결제가 60점(정차 근거가 없어 운행 시간대로만 찾으면 40점), 날짜만 아는 결제가 30 ~ 50점입니다. 통행료가 아닌 종류는 가맹점 이름과 장소가 겹치면 25점을 더합니다. 식 (5)의 통과 시각은 톨게이트를 지난 시각, 예상요금은 내비게이션이 알려 준 값입니다. 예상요금을 알지만 금액이 다르면 5점만 줍니다. 날짜만 아는 결제는 시간 창 대신 같은 날인지 보고, 통행료는 그 운행에 통과 기록이 있는지만 봅니다. 점수를 더하는 부분은 같은 파일 128 ~ 194줄에 있습니다. 실제 카드사 알림 문구로는 확인하지 않았습니다."
+    },
+    {
+      "title": "차량 화면의 QR로 휴대폰 연결하기",
+      "en": "Strict Pairing-Link Parsing with Certificate Pinning",
+      "lead": "차량 화면의 QR에는 차량 주소 · 6자리 연결 번호 · 인증서 지문이 들어 있습니다. 휴대폰은 정해진 모양과 하나라도 다른 링크를 버립니다. 연결 번호는 차량 인증서가 지문과 같은지 확인한 다음에만 보냅니다.",
+      "require": [
+        "읽은 글 $x$ — `sharemate://pair?v=1&e=주소&c=번호&k=지문`",
+        "$cam$ — 휴대폰 카메라로 방금 찍은 QR인지 여부"
+      ],
+      "ensure": [
+        "링크 $L = (E, c, k)$ — 주소 1 ~ 4개, 숫자 6자리, 16진수 64자리 — 또는 `null`",
+        "성질: 인증서 지문이 $k$와 다른 상대에게는 번호 $c$를 보내지 않음"
+      ],
+      "eqs": [
+        {
+          "m": "$L ≠ null ⇒ |x| ≤ 512 ∧ v = 1 ∧ 1 ≤ |E| ≤ 4$",
+          "label": "받아들이는 링크"
+        },
+        {
+          "m": "$바로 연결 ⇔ cam ∧ ∀e ∈ E: host(e) ∈ A$",
+          "label": "바로 연결하는 조건"
+        },
+        {
+          "m": "$A = 10/8 ∪ 172.16/12 ∪ 192.168/16 ∪ 169.254/16$",
+          "label": "같은 네트워크의 주소"
+        },
+        {
+          "m": "$SHA256(cert) = k$",
+          "label": "인증서 고정"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** ParsePairingLink($x$)",
+          "i": 0
+        },
+        {
+          "t": "**if** $|x| > 512$ **or** 머리글이 `sharemate://pair?`가 아님 **then return** `null`",
+          "i": 1
+        },
+        {
+          "t": "**if** 남은 글이 비어 있음 **then return** `null`",
+          "i": 1
+        },
+        {
+          "t": "**for each** `&`로 나눈 조각 **do**",
+          "i": 1
+        },
+        {
+          "t": "**if** `=`가 없거나 이름이 비어 있음 **then return** `null`",
+          "i": 2
+        },
+        {
+          "t": "**if** 이름 $∈$ {v, c, k} **then** 값을 저장",
+          "i": 2,
+          "c": "두 번 나오면 `null`"
+        },
+        {
+          "t": "**else if** 이름 = e **then** 주소를 검사해 $E$에 추가",
+          "i": 2,
+          "c": "모양이 틀리면 `null`"
+        },
+        {
+          "t": "**else return** `null`",
+          "i": 2,
+          "c": "모르는 이름"
+        },
+        {
+          "t": "**if** $v ≠ 1$ **or** $|E| ∉ [1, 4]$ **or** $c$, $k$의 형식이 다름 **then return** `null`",
+          "i": 1
+        },
+        {
+          "t": "**return** (겹치지 않는 $E$, $c$, 소문자 $k$)",
+          "i": 1
+        },
+        {
+          "t": "**procedure** Connect($L$, $cam$)",
+          "i": 0
+        },
+        {
+          "t": "**if** 식 (8)이 거짓 **then** 입력 칸만 채우고 사람이 누를 때까지 기다림",
+          "i": 1
+        },
+        {
+          "t": "**for each** $e ∈ E$ **do** TLS로 연결",
+          "i": 1,
+          "c": "닿지 않으면 다음 주소"
+        },
+        {
+          "t": "**if** $SHA256(cert) ≠ k$ **then stop**",
+          "i": 2,
+          "c": "번호를 보내기 전에 중단"
+        },
+        {
+          "t": "$c$를 보내 맞으면 토큰을 저장하고 **return**",
+          "i": 2,
+          "c": "틀리면 다음 주소로 가지 않음"
+        }
+      ],
+      "code": {
+        "file": "src/PairingLink.kt",
+        "lines": "148-174",
+        "repo": "https://github.com/yhkwon2004/sharemate-fleet-logbook/blob/b3fb7d60c68036347eff41127d0ad0250b0dfc82/app/src/main/java/ai/sharemate/app/PairingLink.kt",
+        "title": "정해진 모양이 아니면 버리는 링크 해석 parsePairingLink"
+      },
+      "note": "보이는 코드는 의사코드의 ParsePairingLink 부분입니다. 차량은 번호를 5분 뒤에 만료시키고, 5번 틀리면 새 번호를 만들 때까지 연결을 닫습니다. 에뮬레이터끼리는 화면 캡처의 QR을 사진에서 읽어 연결했습니다. 실제 카메라와 실제 Wi-Fi로는 확인하지 않았습니다."
+    }
+  ]
+}

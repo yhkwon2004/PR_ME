@@ -8,10 +8,10 @@
   --line-2: rgba(232, 237, 244, 0.28);
   --cyan: #5ef2ff;
   --orange: #ff6b1a;
-  --display: 'Space Grotesk Variable', 'Pretendard Variable', system-ui, sans-serif;
-  --sans: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+  --display: 'Space Grotesk Variable', 'KYH Sans', 'Pretendard Variable', system-ui, sans-serif;
+  --sans: 'KYH Sans', 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
   /* 한글은 고정폭 글꼴에 없으니 Pretendard로(시스템 고정폭 글꼴의 들쭉날쭉한 한글 대신) */
-  --mono: 'JetBrains Mono', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --mono: 'JetBrains Mono', 'KYH Sans', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
   /* 뷰포트 단위는 이 변수로 쓴다 — 세로 태블릿에서 필름 층을 키울 때(zoom) 그 안에서는 키운 만큼 줄어든다(아래 #stage) */
   --vh: 1vh;
   --vw: 1vw;
@@ -3238,12 +3238,16 @@ body.is-started.has-pointer .cursor {
   border-color: var(--cyan);
   color: var(--cyan);
 }
+/* 스크립트가 꺼져 있어도 미리 쓴 본문은 읽을 수 있다 — 안내는 아래 한 줄로만 */
 .noscript {
   position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
+  inset: auto 0 0;
+  z-index: 200;
+  margin: 0;
+  padding: 14px 20px;
+  background: #0b0f17;
   font-size: 15px;
+  text-align: center;
 }
 
 /* ── 반응형 ─────────────────────────────── */

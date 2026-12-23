@@ -1,0 +1,16 @@
+{
+  "source": "https://data.ijto.or.kr/api/datamap/tourinfo/tour-spot/ranking.do?popType=tourist",
+  "retrievedAt": "2026-08-07T05:30:00+09:00",
+  "items": [
+    { "id": "15", "title": "중문관광단지", "lat": 33.24735437, "lng": 126.4109166, "rank": 1, "visitorCount": 3763, "baseDate": "2026-08-07 05:30" },
+    { "id": "5", "title": "함덕카페거리", "lat": 33.54132552, "lng": 126.6685538, "rank": 2, "visitorCount": 2189, "baseDate": "2026-08-07 05:30" },
+    { "id": "1", "title": "누웨마루거리", "lat": 33.48786466, "lng": 126.491989, "rank": 3, "visitorCount": 1877, "baseDate": "2026-08-07 05:30" },
+    { "id": "4", "title": "이중섭거리", "lat": 33.245236, "lng": 126.5642083, "rank": 4, "visitorCount": 1433, "baseDate": "2026-08-07 05:30" },
+    { "id": "17", "title": "한림매일시장", "lat": 33.41429915, "lng": 126.2644898, "rank": 5, "visitorCount": 1320, "baseDate": "2026-08-07 05:30" },
+    { "id": "159", "title": "성산일출봉", "lat": 33.462147, "lng": 126.936424, "rank": 6, "visitorCount": 1154, "baseDate": "2026-08-07 05:30" },
+    { "id": "26", "title": "탑동해변공연장", "lat": 33.518116, "lng": 126.5241853, "rank": 7, "visitorCount": 1077, "baseDate": "2026-08-07 05:30" },
+    { "id": "9", "title": "아랑조을거리", "lat": 33.25110878, "lng": 126.5599861, "rank": 8, "visitorCount": 937, "baseDate": "2026-08-07 05:30" },
+    { "id": "21", "title": "제주칠성로상가", "lat": 33.51454151, "lng": 126.5269753, "rank": 9, "visitorCount": 760, "baseDate": "2026-08-07 05:30" },
+    { "id": "11", "title": "화북비석거리", "lat": 33.51603742, "lng": 126.5805856, "rank": 10, "visitorCount": 748, "baseDate": "2026-08-07 05:30" }
+  ]
+}

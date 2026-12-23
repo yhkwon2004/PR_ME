@@ -19,26 +19,12 @@
   font-weight: 600;
   letter-spacing: 0;
 }
-.nc-t b,
-.pl-t b {
-  font-family: var(--sans);
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0;
-}
-.nc-t small {
-  font-family: var(--sans);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
 /* 필름 장면의 한국어 작은 이름표(장면 머리줄의 한국어 이름 · 덱 막대의 'n 프로젝트'와 한 줄 수치 · 전체 보기 ·
    설명 줄의 매체 이름 · 수상 등급 · 보도 관계 · 수여 기관 · 카드의 수여 기관 · 제목 아래 수치 이름 · 연도별 수상 · 기사 원문 ·
    덱 끝 카드의 '전체 보기' · 크레딧의 '대상을 받은 대회' · 출연작의 상 이름 · 넘김 안내 · 이름 · 목차의 안내 줄과 '모아 보기' 칸 ·
    첫 안내 카드의 작은 줄 · 엔드 카드의 '그리고 다음 장면' · 서명의 이름)도 '다음 장면'처럼 본문 글꼴로 —
    영문 꼬리표(DRONE & MOBILITY · AI · PROJECTS)와 숫자만 고정폭 */
 .kicker .k-ko,
-.deck-label,
 .deck-label .reel-stats,
 .deck-bar .reel-all,
 .di-award,
@@ -59,16 +45,11 @@
 .index-kicker,
 .index-archive span,
 .index-archive:not(.index-contact) a,
-.hc-t small,
 .endcard-kicker .is-ko,
 .sig .is-ko {
   font-family: var(--sans);
   font-weight: 600;
   letter-spacing: 0.01em;
-}
-.deck-label b {
-  font-family: var(--mono);
-  letter-spacing: 0.14em;
 }
 .ix-code {
   letter-spacing: 0.08em;
@@ -176,16 +157,6 @@
     gap: 6px;
     padding-left: 4px;
   }
-  /* 덱 넘김 화살표를 휴대폰에서도 — 스와이프를 몰라도 누를 수 있게(엄지로 누르기 쉬운 40px) */
-  .deck-nav .deck-btn {
-    display: grid;
-    width: 40px;
-    height: 40px;
-    font-size: 15px;
-  }
-  .deck-nav {
-    gap: 8px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .timeline li {
@@ -292,10 +263,15 @@ html.is-pulling * {
   font-size: 9px;
   opacity: 0.8;
 }
-/* 기승전결 덱의 카드 크기: 설명 줄(막의 한 줄 · 두 줄 노트)이 길어진 만큼 — 낮은 데스크톱(높이 800 이하)에서 위 부제와 겹치지 않게 */
+/* 기승전결 덱의 카드 크기: 설명 줄(막의 한 줄 · 두 줄 노트)이 길어진 만큼 줄여 위 부제와 겹치지 않게 — 높이 800 이하는 더 */
+@media (min-width: 821px) and (orientation: landscape), (min-width: 1101px) {
+  .reel.deck.has-arc:not(.aw-reel) {
+    --card-h: clamp(190px, calc(81 * var(--vh) - 434px), 400px);
+  }
+}
 @media (max-height: 800px) and (min-width: 821px) and (orientation: landscape), (max-height: 800px) and (min-width: 1101px) {
   .reel.deck.has-arc:not(.aw-reel) {
-    --card-h: clamp(140px, calc(30 * var(--vh) - 24px), 216px);
+    --card-h: clamp(140px, calc(54 * var(--vh) - 219px), 216px);
   }
 }
 .di-nb[aria-pressed='true'] {
@@ -427,28 +403,6 @@ html.is-pulling * {
   }
   .deck-act b {
     font-size: 10.5px;
-  }
-}
-
-/* 막 글자가 눈금 위로 올라선 덱: 번호 알약(처음 만나는 덱의 빛나는 테두리)이 글자 줄까지 감싸게 — 글자가 테두리에 걸치지 않게 */
-.deck-ticks.has-acts {
-  margin-top: 16px;
-}
-.deck-count:has(.deck-ticks.has-acts) {
-  align-items: flex-end;
-  padding-top: 2px;
-}
-.deck-count:has(.deck-ticks.has-acts) .deck-now,
-.deck-count:has(.deck-ticks.has-acts) .deck-total {
-  line-height: 1;
-  transform: translateY(-1px);
-}
-
-/* 손가락으로 쓰는 태블릿(1024×768 등)에서도 덱 넘김 화살표는 40px — 휴대폰 폭에서만 키우던 것을 거친 포인터 전체로 */
-@media (pointer: coarse) {
-  .deck-nav .deck-btn {
-    width: 40px;
-    height: 40px;
   }
 }
 

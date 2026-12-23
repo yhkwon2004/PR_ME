@@ -122,7 +122,7 @@ export const scenes = [
     title: ['제약을 이해하고, 작은 실험으로', '해법을 검증합니다.'],
     titleKo: true,
   },
-  // ── 02 프로젝트: 드론 · 모빌리티 → 로봇 · AI → 창업 · 제품개발 — 끝 카드에서 39개 전체로 ──
+  // ── 02 프로젝트: 드론 · 모빌리티 → 로봇 · AI → 창업 · 제품개발 — 끝 카드에서 48개 전체로 ──
   {
     id: 'ground',
     chapter: ['02', '프로젝트'],
@@ -133,7 +133,7 @@ export const scenes = [
     hold: 12,
     category: 'mobility',
     // 머리줄: 'PART n OF m — 덱의 묶음(카드 순서대로)' — 영문은 아래에서 장 안의 순서로 채운다(데스크톱만, 휴대폰은 한국어만)
-    // 하늘 = pixhawk-drone · 가상 = airsim-driving · 지상 = baja-ev-formula, av-competition
+    // 하늘 = pixhawk-drone · 가상 = airsim-driving, airsim-car-lab · 지상 = baja-ev-formula, av-competition, sharemate
     part: '하늘 · 가상 · 지상',
     title: ['DRONE &', 'MOBILITY'],
     // 부제: 묶음마다 동사 하나 — skills.js CERTS drone-inst(지도조종자 · 교관) · airsim-driving.metrics[0](약 3회 → 1회 이하, 안정 주행 10회 중 충돌)
@@ -142,7 +142,7 @@ export const scenes = [
       { value: '교관', label: '드론 자격' },
       { value: '1회 이하', label: '가상 주행 10회 중 충돌' },
     ],
-    projects: ['pixhawk-drone', 'airsim-driving', 'baja-ev-formula', 'av-competition'],
+    projects: ['pixhawk-drone', 'airsim-driving', 'airsim-car-lab', 'baja-ev-formula', 'av-competition', 'sharemate'],
   },
   {
     id: 'robotics',
@@ -163,9 +163,9 @@ export const scenes = [
       { value: '전국 2위', label: 'AI 경진대회' },
       { value: '33.7%', label: '정리 속도 향상' },
     ],
-    // 덱은 막의 순서 그대로 — 연도가 2023 · 2023 · 2025 · 2026 × 4로 거꾸로 가지 않는다(2026년 안의 달은 막 순서를 따르므로
+    // 덱은 막의 순서 그대로 — 연도가 2023 · 2023 · 2025 · 2026 × 5로 거꾸로 가지 않는다(2026년 안의 달은 막 순서를 따르므로
     // 노트는 '여기서 방향을 틉니다'처럼 시간 순서를 말하지 않는다 — '같은 해에는' · '마지막은')
-    projects: ['robot-push-hackathon', 'gan-tts', 'worker-posture-ios', 'ai-pose-guide', 'legal-ai-platform', 'huss-evidence-ai', 'quadruped-robot'],
+    projects: ['robot-push-hackathon', 'gan-tts', 'worker-posture-ios', 'ai-pose-guide', 'legal-ai-platform', 'huss-evidence-ai', 'quadruped-robot', 'walker-e-locomotion'],
     // 기승전결(panels.js · site.js deckInfo): 막마다 글자 · 이름 · 한 줄(그 막의 첫 카드에) · 프로젝트,
     // 카드마다 발표 노트(bridges — 말로 하는 글이라 '·' '—'를 쓰지 않는다), 끝 카드의 맺음말(close).
     // 사실은 projects.json · awards.json · press.json 그대로 — 본인 역할은 기록에 적힌 것만
@@ -175,7 +175,7 @@ export const scenes = [
         { act: '기', name: '몸과 목소리', line: '2023년, 해커톤에선 팀으로 로봇을 만들고, 연구실에선 음성 합성 연구를 도왔습니다.', projects: ['robot-push-hackathon', 'gan-tts'] },
         { act: '승', name: '보는 AI', line: '카메라로 사람을 보고, 작업장에선 위험한 자세를, 촬영 전엔 어울리는 포즈를 찾습니다.', projects: ['worker-posture-ios', 'ai-pose-guide'] },
         { act: '전', name: '정리하는 AI', line: '이번엔 사람이 아니라 기록을 읽습니다. 지어내지도 판단하지도 않고, 사건을 시간순으로 세웁니다.', projects: ['legal-ai-platform', 'huss-evidence-ai'] },
-        { act: '결', name: '다시, 몸으로', line: '서보모터로 네 다리를 세웠고, 보행과 관절 제어는 아직 설계 단계입니다.', projects: ['quadruped-robot'] },
+        { act: '결', name: '다시, 몸으로', line: '서보모터로 네 다리를 세웠고, 시뮬레이션에서는 휴머노이드가 걷는 법을 배울 환경을 만들었습니다.', projects: ['quadruped-robot', 'walker-e-locomotion'] },
       ],
       bridges: {
         'robot-push-hackathon': '시작은 몸입니다. 2023년 해커톤에서 네 명이 기구와 회로, 모터, 조작 앱을 한 대로 묶어, 리프트와 집게로 상대 로봇을 밀어내는 로봇으로 최우수상을 받았습니다.',
@@ -184,9 +184,10 @@ export const scenes = [
         'ai-pose-guide': '다음은 포즈를 권하는 AI입니다. 촬영 직전의 30초, 배경에 어울리는 포즈와 구도를 3D 마네킹으로 미리 보여 주는 PicPose에서 5인 팀의 소프트웨어를 맡아 대상을 받았습니다.',
         'legal-ai-platform': '같은 해에는 법률 증거를 다뤘습니다. 메신저와 메일에 흩어진 피해 증거를 육하원칙으로 묶어 상담을 준비하게 돕는 리걸 AI를 기획해, GIST-호남권대학 창업아이디어 경진대회에서 장려상을 받았습니다.',
         'huss-evidence-ai': '이번엔 그 기획을 학생용으로 발전시켜 시험까지 했습니다. 4인 팀의 LLM 보조 시스템은 학교폭력 피해 학생의 진술을 지어내지 않고 시간순으로 정리하며 빠진 정보를 짚도록 설계했고, 50회 테스트에서 수작업보다 33.7% 빨랐습니다. HUSS AI 경진대회에서는 전국 2위에 올랐습니다.',
-        'quadruped-robot': '마지막은 다시 몸입니다. 서보모터와 출력 부품으로 몸체와 네 다리를 세운 초기 단계이고, 트롯 보행과 관절 PID 제어는 아직 설계 후보입니다.',
+        'quadruped-robot': '이제 다시 몸입니다. 서보모터와 출력 부품으로 몸체와 네 다리를 세운 초기 단계이고, 트롯 보행과 관절 PID 제어는 아직 설계 후보입니다.',
+        'walker-e-locomotion': '마지막은 두 다리입니다. 관절이 서른 개인 휴머노이드가 속도 명령대로 걷도록 시뮬레이션 안에 강화학습 환경을 만들었고, 학습 결과는 아직 기록하기 전입니다.',
       },
-      close: '몸에서 시작해 다시 몸으로 돌아왔습니다. 네 다리로 섰고, 남은 것은 걷게 하는 일입니다.',
+      close: '몸에서 시작해 다시 몸으로 돌아왔습니다. 이제 남은 것은 실제로 걷게 하는 일입니다.',
     },
   },
   {

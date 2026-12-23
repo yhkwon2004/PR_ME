@@ -3,6 +3,7 @@
     {
       "title": "9개 특성 점수의 로지스틱 판정",
       "en": "Logistic Fusion of Nine Normalised Forensic Scores with a Three-Band Decision Rule",
+      "demo": {"id": "logit-plane", "title": "9개 점수가 확률 하나가 되기까지", "alt": "9개 특성 점수에 가중치를 곱한 막대가 차례로 쌓여 3.55가 되고 bias −4.5를 더해 logit −0.95가 된 뒤, 시그모이드 곡선에서 27.9%로 바뀌어 35% 경계 아래 LIKELY_REAL로 판정되는 그림.", "note": "점수는 합성 예시이고 가중치(모두 1) · bias −4.5 · 65% 경계도 예시 값이라 실제 이미지의 판정이나 정확도를 뜻하지 않습니다. 위 막대의 끝이 아래 곡선의 가로 위치가 됩니다."},
       "lead": "이미지에서 뽑아 [0, 1]로 정규화한 9개 특성 점수에 가중치 w₁~w₉를 곱해 더하고 bias를 더한 logit을 시그모이드에 넣어 AI 생성 확률 P(AI)를 구한 뒤, LIKELY_REAL · UNCERTAIN · LIKELY_AI 세 단계로 판정합니다. Sobel 그라디언트 · ELA · DCT · PRNU · 생성 모델 흔적 · 메타데이터처럼 성격이 다른 단서를 확률 하나로 모으고, 0~35% 구간을 LIKELY_REAL로 읽습니다.",
       "require": [
         "특성 점수 $x = (x_1, …, x_9) ∈ [0, 1]^9$ — 추출 · 정규화를 마친 값",

@@ -3,7 +3,9 @@
 // 기술 풀이 · 기록) — 사람이 고치는 파일.
 // scripts/briefs-from-research.mjs가 조사 결과를 이 파일로 옮기고, 빈 항목은 화면(상세 · 발표 슬라이드)에서 감춘다
 import raw from './projects.json';
-import BRIEFS from './briefs.json';
+// 요약은 가벼운 조각(기간 · 팀 · 역할)만 처음부터 — 요약 전문 · 기술 노트 · 알고리즘은 그 프로젝트에 들어설 때(loadDetail)
+import LITE from 'virtual:briefs-lite';
+import DETAIL from 'virtual:detail-map';
 
 // 드론과 모빌리티는 한 분야(하늘과 땅의 자율 이동)로 묶는다
 export const CATEGORIES = [
@@ -96,10 +98,9 @@ function cleanTech(t, images) {
 // 참여 인원 칸에 답이 되지 않는 글('팀 참가' · '동아리 팀 경기' · '팀 프로젝트')은 없는 것으로 — 사람 · 인원 · 팀 이름이 있을 때만 보인다
 const GENERIC_TEAM = /^(?:동아리\s*)?팀\s*(?:경기|참가|프로젝트|활동)?$/;
 const teamText = (t) => (GENERIC_TEAM.test(str(t).replace(/^동아리 /, '')) ? '' : str(t));
-// 발표 슬라이드를 권할 만큼 내용이 있는지: 요약의 문제 · 솔루션 · 기여 · 문제 해결 · 결과 · 배운 점 중 둘 이상(요약이 없으면 스토리 두 꼭지 이상).
+// 발표 슬라이드를 권할 만큼 내용이 있는지: 요약에 채운 항목이 둘 이상(scripts/vite-content.js가 센다), 요약이 없으면 스토리 두 꼭지 이상.
 // 모자라면 상세 · 필름 덱에서 '슬라이드' 단추를 감춘다(주소로 들어오면 그래도 보인다)
-const deckWorthy = (b, story) =>
-  b ? [b.problem, b.solution, b.contribution.length, b.troubles.length, b.results.length, b.learned].filter(Boolean).length >= 2 : story.length >= 2;
+const deckWorthy = (lite, story) => (lite ? !!lite.deck : story.length >= 2);
 
 function normalize(p) {
   const images = (p.images || []).map((im) => ({
@@ -109,8 +110,11 @@ function normalize(p) {
     ratio: im.w && im.h ? im.w / im.h : 4 / 3,
   }));
   const cover = images.find((im) => im.file === p.cover) || images[0] || null;
+  // 목록 · 필름 덱 카드에만 쓰는 세로 그림(scripts/cards.py)
+  const card = p.card ? { ...p.card, src: src(p.card.file), thumb: /\.svg$/.test(p.card.file) ? src(p.card.file) : thumbOf(p.card.file), ratio: p.card.w / p.card.h, caption: cover?.caption || p.title, kind: 'photo' } : null;
   // 요약의 기간 · 역할 · 팀이 있으면 그 값을 쓴다(상세 · 이력서 · 스킬 근거 · 슬라이드 어디서나 같은 값)
-  const brief = cleanBrief(BRIEFS[p.id]);
+  const lite = LITE[p.id];
+  const brief = cleanBrief(lite);
   return {
     ...p,
     titleEn: p.titleEn || '',
@@ -118,18 +122,21 @@ function normalize(p) {
     team: teamText(brief?.team?.text || p.team || ''),
     teamSize: brief?.team?.size || 0,
     role: brief?.role.length ? brief.role : p.role || [],
-    brief,
-    tech: cleanTech(BRIEFS[p.id]?.tech, images),
+    // 요약 전문 · 기술 노트 · 알고리즘: loadDetail(id)가 채운다
+    brief: null,
+    tech: null,
+    algos: [],
     tools: p.tools || [],
     awards: p.awards || [],
     metrics: p.metrics || [],
-    videos: p.videos || [],
+    videos: (p.videos || []).map((v) => ({ ...v, poster: src(v.poster) })),
     links: p.links || [],
     story: (p.story || []).map((s) => ({ ...s, img: images.find((im) => im.file === s.image) || null })),
     images,
     cover,
+    card,
     path: `/works/${p.id}`,
-    slides: deckWorthy(brief, p.story || []),
+    slides: deckWorthy(lite, p.story || []),
   };
 }
 
@@ -143,8 +150,22 @@ export const projects = raw
   .sort((a, b) => rank(a.category) - rank(b.category) || lastYear(b.year) - lastYear(a.year) || firstYear(b.year) - firstYear(a.year));
 
 // 아카이브에서 두 칸을 차지하는 대표작(가로 사진이 있을 때만)
-export const FEATURED = ['pixhawk-drone', 'airsim-driving', 'baja-ev-formula', 'av-competition', 'quadruped-robot', 'iot-iv-pole', 'huss-evidence-ai', 'recap-jbmotors'];
+export const FEATURED = ['sharemate', 'pixhawk-drone', 'airsim-driving', 'baja-ev-formula', 'av-competition', 'iot-iv-pole', 'huss-evidence-ai', 'recap-jbmotors'];
 projects.forEach((p) => (p.wide = FEATURED.includes(p.id) && !!p.cover && p.cover.ratio >= 1.2));
 
 export const byId = (id) => projects.find((p) => p.id === id);
 export const inCategory = (c) => projects.filter((p) => p.category === c);
+
+// 한 프로젝트의 본문(요약 전문 · 기술 노트 · 알고리즘) — 상세 · 슬라이드에 들어서기 전에 받는다. 받지 못하면 기본 기록만으로 연다
+const loaded = new Set();
+export const detailReady = (id) => !DETAIL[id] || loaded.has(id);
+export async function loadDetail(id) {
+  const p = byId(id);
+  if (!p || detailReady(id)) return p;
+  const d = (await DETAIL[id]()).default;
+  p.brief = cleanBrief(d.brief);
+  p.tech = cleanTech(d.tech, p.images);
+  p.algos = d.algos;
+  loaded.add(id);
+  return p;
+}

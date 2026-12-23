@@ -1,0 +1,116 @@
+{
+  "items": [
+    {
+      "title": "깊이를 없앤 평면 운동식의 가중 최소제곱",
+      "en": "Depth-Free Planar Yaw by Robust Weighted Least Squares",
+      "lead": "카메라가 옆으로 움직여도, 제자리에서 돌아도 화면은 옆으로 흐릅니다. 추적점의 수직 좌표비 $r$로 깊이를 지우면 점마다 미지수 세 개짜리 1차식 하나가 남고, 여기서 회전각 $θ$만 꺼냅니다. 모델 안의 계산은 torch로 쓴 `sparse_yaw.planar_fit`이고, 아래는 저장소가 검증용으로 NumPy로 옮긴 같은 식입니다.",
+      "require": [
+        "정규화한 추적점 $p_i = (x_i, y_i)$ → $q_i = (x_i′, y_i′)$ — 주점 (127.5, 71.5)을 빼고 초점거리 128로 나눔",
+        "점 가중치 $w_i^0$ — 모델에서는 작은 신경망이 점마다 매긴 값, 이 시험에서는 모두 1"
+      ],
+      "ensure": [
+        "요각 $θ$ [°]와 계수 $(k, C, D)$ — $k = t_x / t_z$",
+        "선형계의 랭크 — 3보다 작으면 세 계수를 따로 정할 수 없음"
+      ],
+      "eqs": [
+        { "m": "$r = y′ / y$,  $s = x′ − r·x$,  $a = 1 − r$", "label": "깊이를 지운 관측값" },
+        { "m": "$s = k·a + C·(r x) + D·r$", "label": "평면 운동식(점마다 하나)" },
+        { "m": "$θ = atan2(k − D, 1 + C) − atan(k)$", "label": "요각" },
+        { "m": "$(1 + C)^2 + (k − D)^2 = 1 + k^2$", "label": "참값이 지키는 제약(풀이에는 넣지 않고 어긋난 정도만 기록)" }
+      ],
+      "lines": [
+        { "t": "**procedure** Fit($x, s, a, r$; $w^0$)", "i": 0 },
+        { "t": "$A ← [a, r x, r]$;  $w ← w^0$", "i": 1, "c": "식 (2)의 기저" },
+        { "t": "**repeat** 3회", "i": 1 },
+        { "t": "$G ← A^T diag(w) A + diag(3·10^{−5}, 3·10^{−3}, 10^{−3})$", "i": 2, "c": "작은 릿지" },
+        { "t": "$(k, C, D) ← G^{−1} A^T (w s)$", "i": 2 },
+        { "t": "$e_i ← |s_i − (k a_i + C r_i x_i + D r_i)|$", "i": 2 },
+        { "t": "$w_i ← w_i^0 · 0.0035 / max(e_i, 0.0035)$", "i": 2, "c": "크게 어긋난 점의 몫을 줄임" },
+        { "t": "$θ ← atan2(k − D, 1 + C) − atan(k)$", "i": 1, "c": "식 (3)" },
+        { "t": "$rank ← #\\{j : σ_j > 10^{−7} σ_1\\}$", "i": 1, "c": "$σ$는 마지막 풀이에 쓴 $√w A$의 특잇값" },
+        { "t": "**return** $θ$, $rank$", "i": 1 }
+      ],
+      "code": {
+        "file": "src/audit_geometry.py",
+        "lines": "22-35",
+        "repo": "https://github.com/yhkwon2004/airsim-yaw-experiment-data/blob/4622ff93f0a5726867b361a5519d114967cc7294/audit/audit_geometry.py",
+        "title": "fit — 릿지를 둔 가중 최소제곱과 랭크"
+      },
+      "run": { "file": "demo.py", "section": "planar", "title": "합성 대응점 — 잡음 0 · 0.25 · 1 px에서 평균 각도 오차" },
+      "note": "합성 입력 · 예시 값입니다. 저장소의 진단 시험과 같은 규칙 · 같은 난수 씨앗으로 만든 대응점이며 실제 영상이 아닙니다. 순수 횡이동은 잡음이 없어도 약 1.3° 틀립니다. 랭크가 2라서 회전과 옆 이동을 가르지 못하는 경우이고, 이 방법의 한계입니다."
+    },
+    {
+      "title": "두 경로의 결합과 보류 규칙",
+      "en": "Two-Branch Fusion with Timestamp-Based Hold and Abstain",
+      "lead": "DIS 광류를 읽는 소형 CNN-GRU의 각도와 희소 기하의 각도를 0.40 : 0.60으로 섞습니다. 새 영상이 오지 않으면(촬영 시각이 그대로면) 직전 값을 줄여 두 프레임까지만 쓰고, 그 뒤에는 답하지 않습니다.",
+      "require": [
+        "영상과 촬영 시각의 열 $(I_i, t_i)$,  결합 가중치 $α = 0.60$ — 개발 위치 12–16에서 고정",
+        "밀집 경로 $f$(DIS 광류 → CNN → GRU),  희소 경로 $g$(LK 추적 → 학습 가중 평면식 + 잔차)"
+      ],
+      "ensure": [
+        "프레임당 요각 $v_i$ [°] 또는 보류(NaN),  상태 — observation · hold · abstain"
+      ],
+      "eqs": [
+        { "m": "$v_i = (1 − α)·f_i + α·g_i / gap$  ($g_i$가 유한할 때),  $f_i$  (아니면)", "label": "결합" },
+        { "m": "$v_i = v_{prev}·0.90^{gap}$  ($gap ≤ 2$),  NaN  ($gap > 2$)", "label": "촬영 시각이 겹칠 때" }
+      ],
+      "lines": [
+        { "t": "$prev ← NaN$;  $last ← 0$;  $h ← ∅$", "i": 0, "c": "$h$는 GRU 상태" },
+        { "t": "**for** $i = 1, 2, …$ **do**", "i": 0 },
+        { "t": "$gap ← i − last$", "i": 1, "c": "마지막 새 영상에서 지난 프레임 수" },
+        { "t": "**if** $t_i ≤ t_{last}$ **then**", "i": 1, "c": "새 영상이 아님" },
+        { "t": "$v ← prev · 0.90^{gap}$ **if** $gap ≤ 2$ **else** NaN", "i": 2, "c": "식 (6)" },
+        { "t": "**else**", "i": 1 },
+        { "t": "$F ← DIS(I_{last}, I_i) / gap$", "i": 2, "c": "프레임당 광류로 환산" },
+        { "t": "$(v, h) ← GRU(CNN(F), h$ **if** $gap = 1$ **else** $∅)$", "i": 2, "c": "빠진 프레임이 있으면 상태를 비움" },
+        { "t": "$g ← Geometry(LK(I_{last}, I_i))$", "i": 2, "c": "추적점이 8개보다 적으면 NaN" },
+        { "t": "**if** $g$가 유한 **then** $v ← (1 − α) v + α g / gap$", "i": 2, "c": "식 (5)" },
+        { "t": "$prev ← v$;  $last ← i$", "i": 2 },
+        { "t": "**output** $v$", "i": 1 }
+      ],
+      "code": {
+        "file": "src/fast_rnd.py",
+        "lines": "34-56",
+        "repo": "https://github.com/yhkwon2004/airsim-yaw-experiment-data/blob/4622ff93f0a5726867b361a5519d114967cc7294/fast_rnd.py",
+        "title": "fast_stream — 프레임마다 도는 부분"
+      },
+      "run": { "file": "demo.py", "section": "fuse", "title": "기록된 두 경로 각도를 넣어 다시 결합한 8–14번째 프레임" },
+      "note": "두 경로의 각도는 저장소에 기록된 최종 예측값입니다(위치 20 좌회전 클립 · 영상 멈춤 조건). 광류와 신경망은 여기서 다시 돌리지 않고, 결합과 보류 규칙만 원본 함수로 실행합니다. 최종 시험의 보류 28번은 모두 촬영 시각이 겹쳐서 생겼습니다."
+    },
+    {
+      "title": "보류 비용을 넣은 각도 오차와 짝지은 신뢰구간",
+      "en": "Abstention-Penalized Angular Error with a Paired Stratified Bootstrap",
+      "lead": "답하지 않은 프레임을 빼고 평균하면 보류를 많이 할수록 유리해집니다. 그래서 보류에는 2°를 매기고, 답한 오차도 2°에서 자릅니다. 두 방법의 차이는 같은 클립끼리 빼고, 클립을 위치별로 다시 뽑아 구간을 구합니다.",
+      "require": [
+        "방법 $A, B$의 예측 $v$ — 조건 $c$ 5가지 × 클립 $e$ 40개 × 프레임 $j$ 23개,  정답 $u$",
+        "클립의 촬영 위치 17–21(위치마다 8개)"
+      ],
+      "ensure": [
+        "차이 $Δ = E_2(A) − E_2(B)$와 95% 구간,  방향 F1 차이의 95% 구간"
+      ],
+      "eqs": [
+        { "m": "$cost(v) = min(|v − u|, 2)$  (유한),  $2$  (보류)", "label": "프레임 비용 [°]" },
+        { "m": "$d_e = mean_c [mean_j cost(v^A) − mean_j cost(v^B)]$", "label": "클립별 차이" },
+        { "m": "$CI_{95} = quantile_{2.5%, 97.5%} (mean_{e ∈ S} d_e)$", "label": "다시 뽑은 클립 묶음 S의 분위수" }
+      ],
+      "lines": [
+        { "t": "**for each** 조건 $c$ **do** $diff_c ← mean_j cost(v^A_c) − mean_j cost(v^B_c)$", "i": 0, "c": "식 (7)" },
+        { "t": "$d ← mean_c diff_c$", "i": 0, "c": "식 (8), 클립 40개" },
+        { "t": "**for** $b = 1 … 2500$ **do**", "i": 0, "c": "난수 씨앗 288" },
+        { "t": "$S_b ←$ 위치마다 클립 8개를 복원 추출해 이어 붙임", "i": 1, "c": "위치 구성은 그대로" },
+        { "t": "$m_b ← mean(d[S_b])$", "i": 1 },
+        { "t": "$Δ ← mean(d)$;  구간 ← $m$의 2.5% · 97.5% 분위수", "i": 0, "c": "식 (9)" },
+        { "t": "방향 F1은 1700번 뽑은 클립의 혼동표를 더해 $B − A$의 분위수", "i": 0, "c": "보류는 네 번째 칸" },
+        { "t": "**return** $Δ$, 두 구간", "i": 0 }
+      ],
+      "code": {
+        "file": "src/neural_benchmark.py",
+        "lines": "223-249",
+        "repo": "https://github.com/yhkwon2004/airsim-yaw-experiment-data/blob/4622ff93f0a5726867b361a5519d114967cc7294/neural_benchmark.py",
+        "title": "interval_rows — 짝지은 차이와 두 구간"
+      },
+      "run": { "file": "demo.py", "section": "interval", "title": "기록된 최종 예측 920 전이 × 5조건으로 다시 계산" },
+      "note": "저장소의 최종 예측 로그로 다시 계산한 값이며 README의 표 · 구간과 같습니다. 결합과 DIS 단독의 E₂ 차이 구간은 0을 포함합니다. E₂의 2500번 추출은 이 함수가 부르는 `benchmark.paired_interval`에 있습니다."
+    }
+  ]
+}

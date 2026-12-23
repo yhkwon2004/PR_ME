@@ -1,0 +1,202 @@
+{
+  "items": [
+    {
+      "title": "셀 해시로 근거가 낡았는지 판정",
+      "en": "Staleness Detection by Re-hashing Cited Workbook Cells",
+      "lead": "답을 받은 뒤 누가 표를 고치면, 답은 그대로인데 근거만 달라집니다. 답이 인용한 셀마다 해시를 남겨 두고 재검증 때 지금 셀과 견주어, 하나라도 다르면 값이 맞는지 따지기 전에 STALE로 끝냅니다.",
+      "require": [
+        "주장 $c$ — 인용한 근거 ID 목록 $I_c$",
+        "근거 표 $E$ — ID마다 근거 셀과 답할 때의 해시 $h(q)$",
+        "지금 다시 읽은 시트 $S′$ — 시트 이름과 주소로 셀을 찾음(없으면 ∅)"
+      ],
+      "ensure": [
+        "인용한 근거가 하나도 없으면 `NOT_FOUND`",
+        "인용한 셀 하나라도 바뀌었거나 사라졌으면 `STALE`",
+        "둘 다 아니면 값 비교 단계로 넘어감",
+        "비용: 인용한 셀 수에 비례하는 비교"
+      ],
+      "eqs": [
+        {
+          "m": "$h(q) = SHA256(sheet ∥ addr ∥ type ∥ value ∥ display ∥ formula ∥ format)$",
+          "label": "셀 해시 (구분자 U+001F)"
+        },
+        {
+          "m": "$stale(c)$  ⇔  ∃ $q ∈ ⋃_{i ∈ I_c} cells(E[i])$ : $S′[q] = ∅$ ∨ $h(S′[q]) ≠ h(q)$",
+          "label": "낡음 조건"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**function** Verify($c$, $E$, $S′$)",
+          "i": 0,
+          "c": "앞부분"
+        },
+        {
+          "t": "$Q$ ← [$E[i]$ : $i ∈ I_c$, $i ∈ E$]",
+          "i": 1,
+          "c": "표에 있는 근거만"
+        },
+        {
+          "t": "**if** $Q$ = [ ] **then return** `NOT_FOUND`",
+          "i": 1,
+          "c": "`no_evidence`"
+        },
+        {
+          "t": "**for each** 셀 $q ∈ cells(Q)$ **do**",
+          "i": 1
+        },
+        {
+          "t": "**if** $S′[q] = ∅$ **or** $h(S′[q]) ≠ h(q)$ **then return** `STALE`",
+          "i": 2,
+          "c": "식 (2) — `cell_hash_compare`"
+        },
+        {
+          "t": "값 비교 단계로 이어서 진행",
+          "i": 1,
+          "c": "COMPUTED · SUPPORTED · CONFLICT 등"
+        }
+      ],
+      "code": {
+        "file": "src/Verification.cs",
+        "lines": "7-16",
+        "repo": "https://github.com/yhkwon2004/excel-rnd-agent/blob/2c3895a8418a734d0b67dd596d13b65dc20b3e5e/src/AgentCore/Verification.cs",
+        "title": "VerificationEngine.Verify() — 근거 없음과 STALE 판정"
+      },
+      "note": "C# 원본이라 이 페이지에서 실행하지 않습니다. 해시에는 시트 · 주소 · 값 · 표시값 · 수식 · 표시 형식이 함께 들어가므로, 값이 같아도 표시 형식만 바뀌면 STALE이 됩니다. 근거는 한 행 전체라서 같은 행의 메모만 고쳐도 STALE입니다. 반대로 열 머리글 이름은 해시에 들어가지 않아, 머리글만 바뀐 것은 이 판정으로 알 수 없습니다."
+    },
+    {
+      "title": "선택 범위 검사 — 한도와 중복 머리글",
+      "en": "Fail-Closed Validation of the Selected Range",
+      "lead": "큰 시트를 통째로 읽거나 어느 열인지 헷갈리는 표로 답을 만들지 않도록, 셀을 읽기 전에 선택 범위를 먼저 검사합니다. 조건에 맞지 않으면 일부만 읽지 않고 오류로 끝냅니다.",
+      "require": [
+        "선택 범위의 행 수 $r$, 열 수 $c$",
+        "첫 행의 표시 글 $t_1, …, t_c$"
+      ],
+      "ensure": [
+        "통과하면 $r ≥ 2$, $r·c ≤ 10000$, 머리글 $H$가 서로 다름",
+        "빈 머리글은 `열k`로 채움",
+        "조건을 어기면 읽지 않고 오류"
+      ],
+      "eqs": [
+        {
+          "m": "$r ≥ 2$ ∧ $r · c ≤ 10000$",
+          "label": "크기 조건 (머리글 행 포함)"
+        },
+        {
+          "m": "$H_k = trim(t_k)$ ($trim(t_k) ≠ ε$),  `열k` (그 밖)",
+          "label": "머리글"
+        },
+        {
+          "m": "∀ $i ≠ j$ : $H_i ≠ H_j$ (대소문자 무시)",
+          "label": "머리글 고유 조건"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** CheckRange($r$, $c$, $t$)",
+          "i": 0
+        },
+        {
+          "t": "**if** $r < 2$ **then error**",
+          "i": 1,
+          "c": "머리글과 데이터 한 행 이상"
+        },
+        {
+          "t": "**if** $r · c > 10000$ **then error**",
+          "i": 1,
+          "c": "곱셈이 정수 범위를 넘어도 오류(`checked`)"
+        },
+        {
+          "t": "날짜 체계 ← 1904 또는 1900",
+          "i": 1,
+          "c": "통합 문서 설정에서 읽음"
+        },
+        {
+          "t": "**for** $k$ ← 1 **to** $c$ **do**  $H_k$ ← 식 (4)",
+          "i": 1
+        },
+        {
+          "t": "**if** 대소문자를 무시하고 같은 $H_i$, $H_j$가 있음 **then error**",
+          "i": 1,
+          "c": "처음 겹친 이름을 알려 줌"
+        },
+        {
+          "t": "셀 읽기로 진행",
+          "i": 1
+        }
+      ],
+      "code": {
+        "file": "src/ExcelSelectionAdapter.cs",
+        "lines": "47-74",
+        "repo": "https://github.com/yhkwon2004/excel-rnd-agent/blob/2c3895a8418a734d0b67dd596d13b65dc20b3e5e/src/ExcelAddIn/ExcelSelectionAdapter.cs",
+        "title": "CaptureAsync() — 행 수 · 셀 수 · 중복 머리글 검사"
+      },
+      "note": "C# 원본이며 Excel이 있어야 도는 부분이라 여기서 실행하지 않습니다. 10,000셀에는 머리글 행도 들어가고, 정확히 10,000셀은 통과합니다. 셀을 읽는 동안에는 글자 합계가 1,000,000자를 넘을 때 한 번 더 멈춥니다."
+    },
+    {
+      "title": "모델 초안 검사 — 없는 근거 ID 거부",
+      "en": "Whitelist Validation of Model-Drafted Claims",
+      "lead": "언어 모델은 존재하지 않는 근거를 그럴듯하게 적을 수 있습니다. 그래서 초안을 화면에 쓰기 전에, 인용한 ID가 이번 검색에서 나온 근거 안에 있는지 코드가 확인합니다. 지금은 규칙으로 답하는 대역이 이 자리에 있고, 실제 모델을 붙여도 같은 검사를 거치게 되어 있습니다.",
+      "require": [
+        "초안 $A$ — 답변 글 $a$와 주장 목록 $C$",
+        "주장 $c$ — ID $id(c)$, 글 $text(c)$, 인용 근거 $I_c$",
+        "허용 근거 ID 집합 $G$ — 이번 검색 결과의 ID"
+      ],
+      "ensure": [
+        "통과하면 모든 주장이 $I_c ⊆ G$",
+        "주장 ID가 비어 있지 않고 서로 다름",
+        "하나라도 어기면 초안 전체를 거부(일부만 쓰지 않음)"
+      ],
+      "eqs": [
+        {
+          "m": "$|a| ≤ 8000$ ∧ $|C| ≤ 200$ ∧ $|text(c)| ≤ 4000$",
+          "label": "크기 한도"
+        },
+        {
+          "m": "∀ $c ∈ C$ : $I_c ⊆ G$",
+          "label": "허용 근거 조건"
+        }
+      ],
+      "lines": [
+        {
+          "t": "**procedure** ValidateDraft($a$, $C$, $G$)",
+          "i": 0
+        },
+        {
+          "t": "**if** $|a| > 8000$ **or** $|C| > 200$ **then error**",
+          "i": 1,
+          "c": "식 (6)"
+        },
+        {
+          "t": "$seen$ ← ∅",
+          "i": 1
+        },
+        {
+          "t": "**for each** $c ∈ C$ **do**",
+          "i": 1
+        },
+        {
+          "t": "**if** $id(c)$가 빈 글 **or** $id(c) ∈ seen$ **then error**",
+          "i": 2,
+          "c": "중복 주장 ID"
+        },
+        {
+          "t": "$seen$ ← $seen ∪ \\{id(c)\\}$",
+          "i": 2
+        },
+        {
+          "t": "**if** $|text(c)| > 4000$ **or** $I_c ⊈ G$ **then error**",
+          "i": 2,
+          "c": "식 (7) — 지어낸 근거 거부"
+        }
+      ],
+      "code": {
+        "file": "src/Agent.cs",
+        "lines": "11-31",
+        "repo": "https://github.com/yhkwon2004/excel-rnd-agent/blob/2c3895a8418a734d0b67dd596d13b65dc20b3e5e/src/AgentCore/Agent.cs",
+        "title": "AgentDraftValidator.Validate() — 한도와 허용 근거 ID 검사"
+      },
+      "note": "C# 원본이라 이 페이지에서 실행하지 않습니다. 저장소 체크 35개 가운데 ‘허위 근거 ID 거부’가 이 경로를 확인합니다. 인용한 근거가 아예 비어 있는 주장은 이 검사를 통과하고, 다음 단계에서 NOT_FOUND가 됩니다."
+    }
+  ]
+}

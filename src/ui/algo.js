@@ -106,10 +106,45 @@ function pyTokens(text) {
   return out;
 }
 
+// Kotlin · TypeScript · C# — 저장소 원본 코드에 쓰는 언어들(주석 · 문자열 · 장식자 · 숫자 · 이름)
+const C_KW = new Set(
+  ('fun val var class object interface data sealed enum when is in as if else for while do return try catch finally throw null this super override private internal protected public companion suspend lateinit by import package ' +
+    'const let function export default extends implements type async await new of typeof instanceof switch case break continue static readonly namespace using record init get set void where yield').split(' ')
+);
+const C_CONST = new Set(['true', 'false', 'null', 'undefined', 'NaN', 'Infinity', 'this']);
+const C_TYPE = new Set('Int Long Double Float String Boolean List Map Set number string boolean int long double float bool Array Math Record Promise'.split(' '));
+const C_RE = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(@[A-Za-z_][\w.]*)|(\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?[LfF]?\b)|([A-Za-z_]\w*)/g;
+
+function cTokens(text) {
+  const out = [];
+  let last = 0;
+  let afterFun = false;
+  let m;
+  C_RE.lastIndex = 0;
+  while ((m = C_RE.exec(text))) {
+    if (m.index > last) out.push(['', text.slice(last, m.index)]);
+    const [t] = m;
+    let cls = '';
+    if (m[1]) cls = 'c';
+    else if (m[2]) cls = 's';
+    else if (m[3]) cls = 'd';
+    else if (m[4]) cls = 'n';
+    else if (C_CONST.has(t)) cls = 'n';
+    else if (C_KW.has(t)) cls = 'k';
+    else if (afterFun) cls = 'f';
+    else if (C_TYPE.has(t)) cls = 'b';
+    afterFun = cls === 'k' && (t === 'fun' || t === 'function' || t === 'class');
+    out.push([cls, t]);
+    last = C_RE.lastIndex;
+  }
+  if (last < text.length) out.push(['', text.slice(last)]);
+  return out;
+}
+
 // 줄마다 따로 닫히는 색 조각으로(여러 줄 문자열도 줄 단위로 끊는다)
 function highlight(rows, lang) {
   const text = rows.map((r) => r.t).join('\n');
-  const toks = lang === 'Python' ? pyTokens(text) : [['', text]];
+  const toks = lang === 'Python' ? pyTokens(text) : cTokens(text);
   const lines = [''];
   for (const [cls, t] of toks) {
     t.split('\n').forEach((seg, k) => {
@@ -123,8 +158,8 @@ function highlight(rows, lang) {
 export function codePanel(c, { full = true } = {}) {
   const html = highlight(c.rows, c.lang);
   return `<figure class="al-code">
-    <div class="al-tab"><span class="al-file">${esc(c.file)}</span><span class="al-lang">${esc(c.lang)}</span>${
-      full ? `<a class="al-full" href="${esc(c.href)}" target="_blank" rel="noopener">전체 코드<span aria-hidden="true"> ↗</span></a>` : ''
+    <div class="al-tab"><span class="al-file">${esc(c.file)}</span>${c.repo ? '<span class="al-orig">원본</span>' : ''}<span class="al-lang">${esc(c.lang)}</span>${
+      full ? `<a class="al-full" href="${esc(c.href)}" target="_blank" rel="noopener">${c.repo ? 'GitHub' : '전체 코드'}<span aria-hidden="true"> ↗</span></a>` : ''
     }</div>
     <pre class="al-pre" tabindex="0"><code>${c.rows
       .map((r, k) => `<span class="al-row"><span class="al-lno" aria-hidden="true">${r.n}</span><span class="al-src">${html[k] || ' '}</span></span>`)
@@ -150,5 +185,15 @@ export const numbered = (items = []) => {
   });
 };
 
-// 모든 코드 아래 한 줄 — 이 코드가 무엇인지(원래 대회 · 펌웨어 코드가 아니라 이 방법을 다시 구현한 코드)
-export const ALGO_NOTE = '코드는 이 프로젝트의 방법을 포트폴리오용으로 다시 구현한 Python 코드이고, 실행 결과는 그 코드를 그대로 실행한 출력입니다.';
+// 모든 코드 아래 한 줄 — 이 코드가 무엇인지. 다시 구현한 코드와 저장소 원본(code.repo)을 섞어 쓰면 둘 다 밝힌다
+const NOTE_MINE = '코드는 이 프로젝트의 방법을 포트폴리오용으로 다시 구현한 Python 코드이고, 실행 결과는 그 코드를 그대로 실행한 출력입니다.';
+const NOTE_REPO = '코드는 이 프로젝트의 공개 저장소에서 그대로 옮긴 원본입니다(줄 번호도 원본 그대로).';
+const NOTE_REPO_RUN = '코드는 이 프로젝트의 공개 저장소에서 그대로 옮긴 원본이고(줄 번호도 원본 그대로), 실행 결과는 그 원본을 불러와 실행한 출력입니다.';
+const NOTE_BOTH = "'원본' 표시가 있는 코드는 이 프로젝트의 공개 저장소에서 그대로 옮긴 것이고, 나머지는 포트폴리오용으로 다시 구현한 Python 코드입니다. 실행 결과는 그 코드를 실행한 출력입니다.";
+export function algoNote(items) {
+  const codes = items.filter((it) => it.code);
+  const repo = codes.filter((it) => it.code.repo).length;
+  if (!repo) return NOTE_MINE;
+  if (repo < codes.length) return NOTE_BOTH;
+  return items.some((it) => it.run) ? NOTE_REPO_RUN : NOTE_REPO;
+}
