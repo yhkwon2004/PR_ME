@@ -29,7 +29,7 @@ def path(pts):
 
 def car():
     d = data('airsim-car-lab.json')  # 가로 그림의 좌표(픽셀, 80 px = 1 m)
-    k, cx, base = 0.92, W / 2, 1010
+    k, cx, base = 0.67, W / 2, 985  # 위 13%(분야 이름)와 아래(제목)를 비운다
     # 가로 그림에서 앞(+x)이 카드에서는 위
     f = lambda x, y: (cx + (y - 454) * k, base - (x - 272) * k)
     b = [f'<rect x="{cx - 208 * k:.1f}" width="{416 * k:.1f}" height="{H}" fill="#151d2a"/>']
@@ -58,7 +58,7 @@ def car():
 
 def drone():
     d = data('airsim-drone-lab.json')
-    k, cx, base = 1.22, W / 2 + 10, 860
+    k, cx, base = 1.1, W / 2 + 10, 890
     f = lambda x, y: (cx + (y - 494) * k, base - (x - 140) * k)
     ox, oy = f(140, 494)
     b = [f'<circle cx="{ox:.0f}" cy="{oy:.0f}" r="{r * k:.0f}" fill="none" stroke="#2f3b4d" stroke-width="3"/>' for r in (146, 292, 438, 584, 730)]
@@ -84,32 +84,38 @@ def excel():
     # 저장소 예제 시트의 실제 값: D3 87.4% → 87.5%로 바꾸면 그 셀을 인용한 답이 STALE
     T = 'font-family="Arial, Helvetica, sans-serif"'
     b = []
-    x0, y0, cw, ch = 60, 110, 210, 104
+    x0, y0, cw, ch = 60, 182, 210, 72
     b += [f'<rect x="{x0 + c * cw}" y="{y0 + r * ch}" width="{cw}" height="{ch}" fill="{PANEL if r and c else "#1a2331"}" stroke="#2f3b4d" stroke-width="3"/>' for r in range(5) for c in range(4)]
-    b += [f'<text x="{x0 + (c + .5) * cw}" y="{y0 + 66}" {T} font-size="38" fill="{MUTE}" text-anchor="middle">{t}</text>' for c, t in enumerate(['', 'C', 'D', 'E'])]
+    b += [f'<text x="{x0 + (c + .5) * cw}" y="{y0 + 49}" {T} font-size="38" fill="{MUTE}" text-anchor="middle">{t}</text>' for c, t in enumerate(['', 'C', 'D', 'E'])]
     b += [f'<text x="{x0 + cw / 2}" y="{y0 + (r + .5) * ch + 14}" {T} font-size="38" fill="{MUTE}" text-anchor="middle">{r + 1}</text>' for r in range(1, 5)]
     # 다른 칸은 읽을 글이 아니라 자리만
     b += [f'<rect x="{x0 + c * cw + 50}" y="{y0 + (r + .5) * ch - 9}" width="110" height="18" rx="9" fill="#33415a"/>' for r in range(1, 5) for c in (1, 2, 3) if (r, c) != (2, 2)]
     dx, dy = x0 + 2 * cw, y0 + 2 * ch
-    b.append(f'<rect x="{dx}" y="{dy}" width="{cw}" height="{ch}" fill="#4a3517" stroke="{AMBER}" stroke-width="8"/><text x="{dx + cw / 2}" y="{dy + 68}" {T} font-size="50" font-weight="700" fill="{AMBER}" text-anchor="middle">87.5%</text>')
+    b.append(f'<rect x="{dx}" y="{dy}" width="{cw}" height="{ch}" fill="#4a3517" stroke="{AMBER}" stroke-width="8"/><text x="{dx + cw / 2}" y="{dy + 54}" {T} font-size="50" font-weight="700" fill="{AMBER}" text-anchor="middle">87.5%</text>')
     ax, ay = dx + cw / 2, y0 + 5 * ch
-    b.append(f'<path d="M{ax} {dy + ch + 6}V{ay + 58}" stroke="{AMBER}" stroke-width="7" stroke-dasharray="14 12"/><path d="M{ax - 20} {ay + 50}h40l-20 32Z" fill="{AMBER}"/>')
-    b.append(f'<rect x="150" y="{ay + 96}" width="660" height="150" rx="22" fill="#3a1a1c" stroke="{RED}" stroke-width="6"/><text x="480" y="{ay + 195}" {T} font-size="78" font-weight="700" letter-spacing="6" fill="{RED}" text-anchor="middle">STALE</text>')
+    b.append(f'<path d="M{ax} {dy + ch + 6}V{ay + 26}" stroke="{AMBER}" stroke-width="7" stroke-dasharray="14 12"/><path d="M{ax - 20} {ay + 20}h40l-20 32Z" fill="{AMBER}"/>')
+    b.append(f'<rect x="150" y="{ay + 62}" width="660" height="122" rx="22" fill="#3a1a1c" stroke="{RED}" stroke-width="6"/><text x="480" y="{ay + 150}" {T} font-size="74" font-weight="700" letter-spacing="6" fill="{RED}" text-anchor="middle">STALE</text>')
     write('excel-rnd-agent', ''.join(b))
 
 
-def save(pid, im):
-    im.save(os.path.join(OUT, pid, 'card.webp'), quality=82, method=6)
+def save(pid, im, name='card'):
+    im.save(os.path.join(OUT, pid, f'{name}.webp'), quality=82, method=6)
     t = im.copy()
     t.thumbnail((720, 720), Image.LANCZOS)
-    t.save(os.path.join(OUT, pid, 'card.thumb.webp'), quality=74, method=6)
+    t.save(os.path.join(OUT, pid, f'{name}.thumb.webp'), quality=74, method=6)
     print(pid, im.size)
 
 
-def crop(pid, box):
-    """설명 그림에서 핵심 부분만 잘라 세로 카드로"""
+def crop(pid, box, part=1, top=0):
+    """설명 그림에서 핵심 부분만 잘라 세로 카드로 — part: 카드 폭에서 차지할 몫 · top: 위에 비울 높이(분야 이름 자리). 남는 자리는 그림의 바탕색"""
     im = Image.open(os.path.join(OUT, pid, '01.webp')).convert('RGB').crop(box)
-    save(pid, im.resize((W, round(im.height * W / im.width)), Image.LANCZOS))
+    w = round(W * part)
+    im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
+    if part == 1:
+        return save(pid, im)
+    c = Image.new('RGB', (W, H), im.getpixel((4, 4)))
+    c.paste(im, ((W - w) // 2, top))
+    save(pid, c)
 
 
 def phone(pid, file, x0, x1):
@@ -120,8 +126,8 @@ def phone(pid, file, x0, x1):
     return im.crop(d.getbbox())
 
 
-def screens(pid, items, top, bottom):
-    """실제 앱 화면을 앞뒤로 겹쳐 놓은 카드 — items: (그림, 폭, x, y, 모서리 반지름) 뒤에서부터"""
+def screens(pid, items, top, bottom, name='card', W=W, H=H):
+    """실제 앱 화면을 앞뒤로 겹쳐 놓은 카드 — items: (그림, 폭, x, y, 모서리 반지름) 뒤에서부터. 두 칸짜리 대표작 타일은 가로(card-wide)"""
     c = Image.new('RGB', (1, H))
     mix = lambda t: tuple(round(p + (q - p) * t) for p, q in zip(top, bottom))
     for y in range(H):
@@ -136,15 +142,16 @@ def screens(pid, items, top, bottom):
         sh.paste(m, (x, y + 22))
         c.paste((0, 0, 0), mask=sh.filter(ImageFilter.GaussianBlur(34)).point(lambda v: round(v * 0.6)))
         c.paste(im, (x, y), m)
-    save(pid, c)
+    save(pid, c, name)
 
 
 if __name__ == '__main__':
     car(); drone(); excel()
-    crop('walker-e-locomotion', (62, 0, 782, 900))
+    crop('walker-e-locomotion', (62, 0, 782, 900), 0.74, 170)
     crop('yaw-optical-flow', (330, 36, 786, 606))
     shot = lambda pid, f: Image.open(os.path.join(OUT, pid, f)).convert('RGB')
     screens('sharemate', [(shot('sharemate', '01.webp'), 1080, 44, 130, 26), (phone('sharemate', '07.webp', 30, 540), 420, 480, 330, 52)], (30, 58, 104), (10, 16, 30))
+    screens('sharemate', [(shot('sharemate', '02.webp'), 1120, 70, 130, 26), (phone('sharemate', '07.webp', 30, 540), 300, 1230, 170, 40)], (30, 58, 104), (10, 16, 30), 'card-wide', 1600, 930)
     screens('unibee', [(shot('unibee', '01.webp'), 1040, 44, 130, 26), (phone('unibee', '02.webp', 30, 550), 420, 480, 330, 48)], (92, 70, 18), (18, 15, 8))
     screens('tamratamrak', [(phone('tamratamrak', '03.webp', 1060, 1580), 440, 60, 130, 48), (phone('tamratamrak', '01.webp', 20, 540), 440, 452, 290, 48)], (150, 66, 22), (22, 12, 10))
     crop('golmok-tycoon', (470, 0, 1190, 900))

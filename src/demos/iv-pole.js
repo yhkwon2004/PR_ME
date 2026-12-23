@@ -111,7 +111,7 @@ export default {
         });
         g.save();
         g.beginPath();
-        g.rect(pl, 30, cw + 2, h1 + 6);
+        g.rect(pl, 34, cw + 2, h1 + 2);
         g.clip();
         g.fillStyle = alpha(C.fg2, 0.55);
         for (let t = 0; t <= n; t++) g.fillRect(A.X(t) - 1, A.Y(D.z[t]) - 1, 2, 2);

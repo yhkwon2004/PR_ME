@@ -140,7 +140,7 @@ export default {
       const q = clamp(p);
       const i = Math.min(7, Math.max(0, cut.findIndex((c) => c > q) - 1 < 0 ? 7 : cut.findIndex((c) => c > q) - 1));
       const u = lerp(starts[i], starts[i + 1], clamp((q - cut[i]) / (cut[i + 1] - cut[i])));
-      const k = Math.min(N - 1, Math.floor(u));
+      const k = Math.min(N - 1, starts[i + 1] - 1, Math.floor(u)); // 단계의 끝에서 다음 단계의 첫 칸으로 넘어가지 않게
       const b = F[k + 1].pose;
       return { f: F[q >= 1 ? N : k], k, i, part: clamp((q - cut[i]) / (cut[i + 1] - cut[i])), pose: F[k].pose.map((v, j) => lerp(v, b[j], u - k)) };
     };

@@ -5,7 +5,7 @@ import { renderPage } from './site.js';
 import { bootAgenda, bootLinks } from './boot.js';
 
 const pages = {};
-for (const name of ['works', 'awards', 'skills', 'resume']) pages[`/${name}`] = await renderPage({ name });
+for (const name of ['works', 'awards', 'skills', 'resume']) pages[`/${name}`] = await renderPage({ name, cat: 'all' });
 for (const p of projects) pages[p.path] = await renderPage({ name: 'detail', id: p.id });
 export { pages };
 export const boot = { agenda: bootAgenda(), links: bootLinks() };

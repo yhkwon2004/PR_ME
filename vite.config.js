@@ -115,7 +115,20 @@ function pageMeta() {
       const runner = { root: ROOT, configFile: false, logLevel: 'error', plugins: [contentSplit(ROOT)] };
       const { module: pre } = await runnerImport('/src/pages/prerender.js', runner);
       const font = Object.keys(bundle).find((f) => /kyh-sans-core.*\.woff2$/.test(f));
-      const base = preload(readFileSync(resolve(outDir, 'index.html'), 'utf8'), [font]);
+      // 미리 받은 본문 글꼴을 스타일보다 먼저 쓸 준비까지 해 둔다 — 스타일이 글꼴을 부르면 첫 그림이 대체 글꼴로 나갔다가 바뀌며 버튼 줄이 옮겨졌다
+      const file = (re) => {
+        const f = Object.keys(bundle).find((x) => re.test(x));
+        if (!f) throw new Error(`[page-meta] 글꼴 ${re} 를 찾지 못했습니다`);
+        return f;
+      };
+      const first = [
+        ['KYH Sans', font, '400 900'],
+        ['Space Grotesk Variable', file(/space-grotesk-latin-wght-normal.*\.woff2$/), '300 700'],
+        ['JetBrains Mono', file(/jetbrains-mono-latin-400-normal.*\.woff2$/), '400'],
+        ['JetBrains Mono', file(/jetbrains-mono-latin-600-normal.*\.woff2$/), '600'],
+      ];
+      const fontNow = `<script>${JSON.stringify(first)}.forEach(([n,u,weight])=>{const f=new FontFace(n,'url(/'+u+')',{weight});document.fonts.add(f);f.load().catch(()=>document.fonts.delete(f))})</script>`;
+      const base = once(preload(readFileSync(resolve(outDir, 'index.html'), 'utf8'), [font]), '</head>', `${fontNow}\n  </head>`); // 스타일시트 뒤 — 앞에 두면 작은 글꼴이 본문 글꼴과 회선을 나눠 써 본문이 늦어진다
       const projects = readJson('src/data/projects.json').filter((p) => !p.hidden); // 숨긴 기록은 주소 · 미리보기도 만들지 않는다
       const awards = readJson('src/data/awards.json');
       const press = readJson('src/data/press.json');

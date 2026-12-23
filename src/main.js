@@ -86,10 +86,19 @@ if (site.initial.name === 'film') {
     },
     { once: true }
   );
-  loadFilm().then(
-    (f) => f.open(),
-    () => ($('boot-state').textContent = '불러오지 못했습니다 — 새로 고침해 주세요')
-  );
+  // 첫 화면(이름 · 순서)을 먼저 그리고 나서 3D를 만든다 — 3D 코드가 글꼴보다 일찍 오면 무대를 만드는 1 – 2초 동안 빈 화면이었다.
+  // 받기는 이미 함께 시작했다(modulepreload). 글꼴이 늦거나 뒤에 숨은 탭이면 더 기다리지 않는다
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const drawn = new Promise((r) => {
+    if (!window.PerformanceObserver?.supportedEntryTypes?.includes('paint')) return requestAnimationFrame(() => setTimeout(r));
+    new PerformanceObserver((l) => l.getEntriesByName('first-contentful-paint').length && r()).observe({ type: 'paint', buffered: true });
+  });
+  Promise.race([drawn, wait(800)])
+    .then(loadFilm)
+    .then(
+      (f) => f.open(),
+      () => ($('boot-state').textContent = '불러오지 못했습니다 — 새로 고침해 주세요')
+    );
 } else {
   $('boot').hidden = true;
   site.start(site.initial);

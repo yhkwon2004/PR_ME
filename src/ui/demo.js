@@ -80,7 +80,8 @@ function player(el, reduced) {
     const cw = stage.clientWidth;
     if (!cw) return;
     // --dm-z: 멀리서 보는 큰 화면(발표 슬라이드 무대)에서는 그만큼 작은 폭에 그린 뒤 키운다 — 글자도 함께 커진다
-    const z = parseFloat(getComputedStyle(stage).getPropertyValue('--dm-z')) || 1;
+    // 그 밖에는 가로 그림의 자리(1060px)보다 좁으면 그만큼 줄여 그린다 — 넓은 배치를 좁은 폭에 욱여넣으면 표와 그림이 겹친다
+    const z = parseFloat(getComputedStyle(stage).getPropertyValue('--dm-z')) || (cw < 620 ? 1 : Math.min(1, Math.max(0.6, cw / 1060)));
     const w = Math.round(cw / z);
     const sm = w < 620;
     stage.style.aspectRatio = String((sm && mod.ratioSm) || mod.ratio || 2.4);
@@ -199,6 +200,8 @@ function player(el, reduced) {
     },
     { signal: off.signal }
   );
+  // 끌고 난 막대가 초점을 쥐고 있으면 발표 중에 → · PageDown이 장을 넘기지 못한다
+  seek.addEventListener('pointerup', () => seek.blur(), { signal: off.signal });
   // 점검 · 인쇄: 정한 자리의 그림으로 세운다
   el.demoAt = (x) => {
     held = true;

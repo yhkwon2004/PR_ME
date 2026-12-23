@@ -4131,7 +4131,7 @@
   "images": [
    {
     "file": "media/projects/sharemate/01.webp",
-    "caption": "차량 홈 (낮) — 차량 정보 · 운행일지 · 내보내기와 최근 운행, 오른쪽에 오늘 운행과 차량 상태",
+    "caption": "차량 홈 (낮) — 차량 정보 · 운행일지 · 내보내기와 최근 운행, 오른쪽에 오늘 운행과 차량 상태 (화면의 이름 · 차량 번호는 가상 값)",
     "kind": "screenshot",
     "w": 1400,
     "h": 1008
@@ -4198,6 +4198,11 @@
    "file": "media/projects/sharemate/card.webp",
    "w": 960,
    "h": 1200
+  },
+  "cardWide": {
+   "file": "media/projects/sharemate/card-wide.webp",
+   "w": 1600,
+   "h": 930
   }
  },
  {
@@ -5167,8 +5172,9 @@
   "cover": "media/projects/tamratamrak/01.webp",
   "videos": [
    {
-    "url": "/media/projects/tamratamrak/demo.mp4",
-    "poster": "media/projects/tamratamrak/demo-poster.webp",
+    "url": "/media/projects/tamratamrak/demo-tall.mp4",
+    "tall": true,
+    "poster": "media/projects/tamratamrak/demo-tall-poster.webp",
     "caption": "도착해서 미션을 열고 퀴즈를 풀어 보물을 모으는 시연 (로컬에서 돌린 화면을 녹화, GPS 좌표는 시연용, 지도 © OpenStreetMap)"
    }
   ],

@@ -110,8 +110,10 @@ function normalize(p) {
     ratio: im.w && im.h ? im.w / im.h : 4 / 3,
   }));
   const cover = images.find((im) => im.file === p.cover) || images[0] || null;
-  // 목록 · 필름 덱 카드에만 쓰는 세로 그림(scripts/cards.py)
-  const card = p.card ? { ...p.card, src: src(p.card.file), thumb: /\.svg$/.test(p.card.file) ? src(p.card.file) : thumbOf(p.card.file), ratio: p.card.w / p.card.h, caption: cover?.caption || p.title, kind: 'photo' } : null;
+  // 목록 · 필름 덱 카드에만 쓰는 그림(scripts/cards.py): card는 세로, cardWide는 두 칸짜리 대표작 타일(가로)
+  const cardOf = (c) => (c ? { ...c, src: src(c.file), thumb: /\.svg$/.test(c.file) ? src(c.file) : thumbOf(c.file), ratio: c.w / c.h, caption: cover?.caption || p.title, kind: 'photo' } : null);
+  const card = cardOf(p.card);
+  const cardWide = cardOf(p.cardWide);
   // 요약의 기간 · 역할 · 팀이 있으면 그 값을 쓴다(상세 · 이력서 · 스킬 근거 · 슬라이드 어디서나 같은 값)
   const lite = LITE[p.id];
   const brief = cleanBrief(lite);
@@ -135,6 +137,7 @@ function normalize(p) {
     images,
     cover,
     card,
+    cardWide,
     path: `/works/${p.id}`,
     slides: deckWorthy(lite, p.story || []),
   };

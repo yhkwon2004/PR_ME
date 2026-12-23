@@ -97,7 +97,9 @@ export function bindToc(page, { reduced = false } = {}) {
   }
   function go(k) {
     const el = parts[k].el;
-    const top = () => page.scrollTop + el.getBoundingClientRect().top - (innerWidth < 821 ? 74 : 92);
+    // 아직 떠오르는 중인 구역(.reveal)은 아래로 밀려 있다 — 그만큼 빼서 다 떠오른 자리로 간다
+    const lift = () => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+    const top = () => page.scrollTop + el.getBoundingClientRect().top - lift() - (innerWidth < 821 ? 74 : 92);
     const far = Math.abs(top() - page.scrollTop) > innerHeight * 2.5;
     page.scrollTo({ top: top(), behavior: far || reduced ? 'auto' : 'smooth' });
     // 멀리 뛰면 지나온 구역(content-visibility)의 실제 높이가 그때부터 정해져 자리가 밀린다 — 자리가 잡힐 때까지 잠깐 따라간다

@@ -188,8 +188,8 @@ const GRID_SIZES = '(max-width: 599px) 33vw, (max-width: 1180px) 33vw, (min-widt
 export function projectCard(p, i, { cls = 'card' } = {}) {
   const c = categoryOf(p.category);
   const label = `${p.title}${p.awards.length ? ` — 수상 ${p.awards.length}건` : ''}`;
-  // 가로 설명 그림이 대표인 프로젝트는 세로 카드 그림(p.card)이 따로 있다 — 두 칸짜리 대표작 타일은 가로 그대로
-  const im = (!(p.wide && cls !== 'r-card') && p.card) || p.cover;
+  // 가로 설명 그림이 대표인 프로젝트는 세로 카드 그림(p.card)이 따로 있다 — 두 칸짜리 대표작 타일은 가로 그림(p.cardWide, 없으면 대표 그림)
+  const im = (p.wide && cls !== 'r-card' ? p.cardWide : p.card) || p.cover;
   return `<a class="${cls}" href="${p.path}" data-link data-cat="${esc(p.category)}" aria-label="${esc(label)}">
     <figure class="card-media">
       ${im ? media(im, { sizes: cls === 'r-card' ? reelSizes(im) : p.wide ? GRID_SIZES.replace(/(\d+)vw/g, (m, n) => `${n * 2}vw`) : GRID_SIZES, allowSmall: true }) : typeCover(p)}
@@ -1106,7 +1106,7 @@ function detailPage(p) {
 
     <section class="d-intro reveal">
       <p class="d-summary">${caps(sep(p.summary))}</p>
-      ${p.metrics.length ? `<dl class="d-metrics">${p.metrics.map((m) => `<div><dd>${esc(m.value)}</dd><dt>${sep(m.label)}</dt></div>`).join('')}</dl>` : ''}
+      ${p.metrics.length ? `<dl class="d-metrics${p.metrics.length === 4 ? ` is-4${p.metrics.map((m) => m.value).join('').length > 18 ? ' is-long' : ''}` : ''}">${p.metrics.map((m) => `<div><dd>${esc(m.value)}</dd><dt>${sep(m.label)}</dt></div>`).join('')}</dl>` : ''}
       ${facts.length ? `<dl class="d-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
       ${
         orgs.length
@@ -1133,7 +1133,7 @@ function detailPage(p) {
                 return `<figure class="vid${short ? ' is-short' : ''}"><button type="button" class="yt" data-yt="${yt}" aria-label="${esc(v.caption || '영상')} 재생"><img src="https://i.ytimg.com/vi/${yt}/maxresdefault.jpg" srcset="https://i.ytimg.com/vi/${yt}/hqdefault.jpg 480w, https://i.ytimg.com/vi/${yt}/maxresdefault.jpg 1280w" sizes="${short ? '(max-width: 820px) 100vw, 420px' : '(max-width: 1240px) 92vw, 1114px'}" alt="" loading="lazy" /><span class="yt-play" aria-hidden="true">▶</span></button><figcaption>${esc(v.caption)}</figcaption></figure>`;
               }
               const poster = v.poster || p.cover?.src;
-              return `<figure class="vid"><video src="${esc(v.url)}" ${poster ? `poster="${esc(poster)}"` : ''} controls muted playsinline preload="none"></video><figcaption>${esc(v.caption)}</figcaption></figure>`;
+              return `<figure class="vid${v.tall ? ' is-tall' : ''}"><video src="${esc(v.url)}" ${poster ? `poster="${esc(poster)}"` : ''} controls muted playsinline preload="none"></video><figcaption>${esc(v.caption)}</figcaption></figure>`;
             })
             .join('')}${alts
             .map((v) => `<p class="vid-alt"><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.caption.replace(/\s*\(같은 영상\)/, ''))} <span>같은 영상</span> <i aria-hidden="true">↗</i></a></p>`)
@@ -1253,7 +1253,9 @@ export async function renderPage(route) {
     .replace(/<img class="/g, '<img class="is-loaded ')
     .replace(/<img (?!class=)/g, '<img class="is-loaded" ')
     .replace(/class="([^"]*\b(?:reveal|w-item|aw-cell|sk-dcard)\b[^"]*)"/g, (m, c) => (first-- > 0 ? `class="${c} is-in"` : m));
-  return { key: preKey(route), html: out };
+  // 목록의 두 칸짜리 카드는 화면 폭(열 수)에 따라 정해진다 — 첫 그림부터 제자리에 서도록 같은 계산을 HTML 안에서 바로 한다
+  const place = route.name === 'works' ? `<script>{const pad=${pad};(${layoutGrid})(document.querySelector('.works-grid'))}</script>` : '';
+  return { key: preKey(route), html: out + place };
 }
 
 // onPop: 뒤로 가기를 먼저 받을 겹친 창(필름의 목차) — 처리했으면 true

@@ -57,7 +57,7 @@ export const widthOf = (g, s, { size = 13, weight = 500, mono = false } = {}) =>
 };
 export function box(g, x, y, w, h, { r = 8, fill, stroke, lw = 1, dash } = {}) {
   g.beginPath();
-  g.roundRect(x, y, w, h, r);
+  g.roundRect(x, y, w, h, Math.max(0, r));
   if (fill) {
     g.fillStyle = fill;
     g.fill();

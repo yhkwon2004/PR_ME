@@ -2346,6 +2346,20 @@
   font-size: calc(14.5px * var(--k));
   line-height: 1.55;
 }
+/* 슬라이드의 코드는 옆으로 밀어 볼 수 없다 — 긴 줄은 잘리지 않게 접는다 */
+.sl-tcode .al-pre code {
+  min-width: 0;
+}
+.sl-tcode .al-row {
+  grid-template-columns: 3.3em minmax(0, 1fr);
+}
+.sl-tcode .al-run .al-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sl-tcode .al-src {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .sl-tcode .al-code figcaption,
 .sl-tcode .al-run figcaption {
   font-size: calc(13px * var(--k));

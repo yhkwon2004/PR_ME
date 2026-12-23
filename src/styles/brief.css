@@ -1054,6 +1054,7 @@
   overflow-wrap: anywhere;
 }
 .al-lines {
+  container-type: inline-size;
   margin: 0;
   padding: 8px 0 9px;
   list-style: none;
@@ -1075,10 +1076,16 @@
 /* 글은 남은 폭을 먼저 쓰고(줄 번호만 홀로 남지 않게), 주석이 들어갈 자리가 모자라면 주석이 다음 줄 오른쪽으로 */
 .al-t {
   flex: 1 1 0;
-  min-width: 58%;
+  max-width: calc(100cqi - 1.5em - 12px);
   padding-left: calc(var(--i) * 1.4em);
   word-break: keep-all;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+/* 글 칸의 가장 좁은 폭: 상자의 58% 또는 접히지 않는 식의 폭 — 식이 길면 주석이 그 위에 겹치지 않고 다음 줄로 간다 */
+.al-t::before {
+  content: '';
+  display: block;
+  width: calc(58cqi - var(--i) * 1.4em);
 }
 .al-c {
   flex: 0 1 auto;
@@ -1096,6 +1103,12 @@
   font-family: var(--serif);
   font-style: italic;
   white-space: nowrap;
+}
+/* 아주 좁은 화면(360px)에서만 긴 식을 접는다 */
+@container (max-width: 312px) {
+  .al-t .al-m {
+    white-space: normal;
+  }
 }
 .al-m sub,
 .al-m sup {
@@ -1170,8 +1183,16 @@
   color: var(--muted);
 }
 .al-file {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--fg-2);
   white-space: nowrap;
+}
+.al-lang,
+.al-orig,
+.al-full {
+  flex: none;
 }
 .al-lang {
   padding: 1px 8px;
@@ -1718,6 +1739,9 @@
   .dm-opts button {
     min-height: 42px;
   }
+  .dm-seek {
+    height: 44px;
+  }
 }
 @media (max-width: 680px) {
   .dm-head,
@@ -1729,6 +1753,10 @@
   }
   .dm-read {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dm-title {
+    order: 3;
+    flex-basis: 100%;
   }
 }
 /* 태블릿 세로: 넓은 그림을 줄이면 글자가 8px까지 작아진다 — 휴대폰용 세로 그림을 왼쪽에, 값 · 고르기 · 설명을 오른쪽에 */
