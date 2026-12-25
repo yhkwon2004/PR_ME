@@ -2124,6 +2124,7 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
     margin: 0;
     padding: 0;
   }
+  .pg-detail .d-videos[data-n] > .vid.is-wide,
   .pg-detail .d-videos[data-n='3']:not([data-mix]) > .d-h + .vid {
     grid-column: 1 / -1;
   }

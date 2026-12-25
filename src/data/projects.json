@@ -4372,7 +4372,7 @@
     "label": "TEST",
     "title": "큐브를 놓고 되풀이한 시험",
     "text": "바퀴 수만으로는 드러나지 않는 동작을 보려고 멈춘 큐브와 다가오는 큐브를 도로에 놓았습니다. 재시험에서 하나는 왼쪽으로 우회하고 하나는 앞에서 멈췄으며, 둘 다 충돌은 없었습니다.",
-    "image": "media/projects/airsim-car-lab/04.webp"
+    "image": "media/projects/airsim-car-lab/07.webp"
    },
    {
     "label": "RESULT",
@@ -4428,10 +4428,41 @@
     "kind": "diagram",
     "w": 1600,
     "h": 900
+   },
+   {
+    "file": "media/projects/airsim-car-lab/07.webp",
+    "caption": "정지 큐브를 왼쪽으로 지나는 순간 — 판단 · 속도 · 예상 충돌 시간은 주행 기록 그대로 (2026.12 다시 실행)",
+    "kind": "screenshot",
+    "w": 1280,
+    "h": 720
+   },
+   {
+    "file": "media/projects/airsim-car-lab/08.webp",
+    "caption": "다가오는 큐브 앞에서 멈춘 순간 — 긴급 제동 (2026.12 다시 실행)",
+    "kind": "screenshot",
+    "w": 1280,
+    "h": 720
    }
   ],
-  "cover": "media/projects/airsim-car-lab/01.webp",
-  "videos": [],
+  "cover": "media/projects/airsim-car-lab/07.webp",
+  "videos": [
+   {
+    "url": "/media/projects/airsim-car-lab/run-static.mp4",
+    "w": 1280,
+    "h": 720,
+    "poster": "media/projects/airsim-car-lab/run-static-poster.webp",
+    "wide": true,
+    "caption": "정지 큐브 회피 — 주차된 차와 큐브 사이에서 속도를 줄였다가 왼쪽 1.85 m 경로로 지나갑니다. 저장소 코드를 AirSimNH에서 다시 실행해 녹화 (2026.12)"
+   },
+   {
+    "url": "/media/projects/airsim-car-lab/run-approach.mp4",
+    "w": 1280,
+    "h": 720,
+    "poster": "media/projects/airsim-car-lab/run-approach-poster.webp",
+    "wide": true,
+    "caption": "8 m/s로 다가오는 폭 5.4 m 큐브 — 길이 막히자 큐브와 중심 간 8.6 m를 두고 멈춥니다. 저장소 코드를 AirSimNH에서 다시 실행해 녹화 (2026.12)"
+   }
+  ],
   "links": [
    {
     "label": "GitHub",
