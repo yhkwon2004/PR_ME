@@ -967,6 +967,7 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
 }
 .vid figcaption {
   margin-top: 10px;
+  word-break: keep-all;
   font-size: 13px;
   color: var(--muted);
 }
@@ -2103,6 +2104,38 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
   height: min(78vh, 704px);
   margin-inline: auto;
   border-radius: 26px;
+}
+/* 영상이 여럿일 때: 넓은 화면에서는 나란히. 홀수면 첫 영상을 크게, 세로 영상은 가로 영상 옆에 */
+@media (min-width: 900px) {
+  .pg-detail .d-videos[data-n] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 34px 24px;
+    align-items: start;
+    max-width: calc(1120px + 2 * var(--pad));
+    margin-inline: auto;
+    padding-inline: var(--pad);
+  }
+  .pg-detail .d-videos[data-n] > :is(.d-h, .vid-alt) {
+    grid-column: 1 / -1;
+  }
+  .pg-detail .d-videos[data-n] > .vid {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  .pg-detail .d-videos[data-n='3']:not([data-mix]) > .d-h + .vid {
+    grid-column: 1 / -1;
+  }
+  .pg-detail .d-videos[data-mix] {
+    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .pg-detail .d-videos[data-mix] > .vid.is-tall video {
+    width: 100%;
+    height: auto;
+    border-radius: 22px;
+  }
 }
 .vid-alt {
   display: flex;

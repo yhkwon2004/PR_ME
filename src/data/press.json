@@ -321,6 +321,37 @@
   }
  },
  {
+  "id": "wonpbl-challenge-2026",
+  "story": "wonpbl-challenge-2026",
+  "title": "‘2026 WON+PBL 챌린지’ 성료, ‘배움을 사회적 가치로’",
+  "originalTitle": "",
+  "publisher": "원광대학교",
+  "date": "2026-06-18",
+  "url": "https://www.wku.ac.kr/2026-wonpbl-%EC%B1%8C%EB%A6%B0%EC%A7%80-%EC%84%B1%EB%A3%8C-%EB%B0%B0%EC%9B%80%EC%9D%84-%EC%82%AC%ED%9A%8C%EC%A0%81-%EA%B0%80%EC%B9%98%EB%A1%9C%EC%9B%90%EA%B4%91.html",
+  "summary": "",
+  "relation": "관련 보도",
+  "project": "iot-iv-pole",
+  "image": {
+   "file": "media/press/wonpbl-challenge-2026.webp",
+   "alt": "2026 WON+PBL 챌린지 본선에서 링거폴대 모듈을 놓고 심사위원에게 설명하는 팀",
+   "w": 900,
+   "h": 482
+  }
+ },
+ {
+  "id": "wonpbl-challenge-2026-jtnews",
+  "story": "wonpbl-challenge-2026",
+  "title": "원광대, ‘2026 WON+PBL 챌린지’ 성료, ‘배움을 사회적 가치로’",
+  "originalTitle": "",
+  "publisher": "전북투데이",
+  "date": "2026-06-18",
+  "url": "http://www.jtnews.kr/news/articleView.html?idxno=97738",
+  "summary": "",
+  "relation": "관련 보도",
+  "project": "iot-iv-pole",
+  "image": null
+ },
+ {
   "id": "won-pbl-2026",
   "story": "won-pbl-2026",
   "title": "비전문가용 증거정리 리걸 AI 에이전트 · GIST-호남권대학 창업아이디어 경진대회 장려상",

@@ -1247,6 +1247,14 @@
    {
     "url": "https://youtu.be/Et9ZNEpqrYI",
     "caption": "드론 축구 활동 영상"
+   },
+   {
+    "url": "https://youtu.be/PFQPXJS2gwY",
+    "caption": "드론 비행 60일차 — 원광대 캠퍼스를 돌며 찍은 영상"
+   },
+   {
+    "url": "https://youtu.be/O9OSRuUE9wk",
+    "caption": "원광대 대운동장 드론 촬영"
    }
   ],
   "links": [
@@ -1412,10 +1420,36 @@
     "kind": "screenshot",
     "w": 1243,
     "h": 1104
+   },
+   {
+    "file": "media/projects/factline/06.webp",
+    "caption": "인물 관계도 — 누가 누구에게 무엇을 했는지 원문 진술과 함께 연결 (화면의 이름 · 사건은 가상 예시)",
+    "kind": "screenshot",
+    "w": 1220,
+    "h": 660
+   },
+   {
+    "file": "media/projects/factline/07.webp",
+    "caption": "휴대폰 화면 — 기록 시작 · 시간순 기록 · 인물 연결 · 녹음 정리 (가상 예시)",
+    "kind": "screenshot",
+    "w": 1739,
+    "h": 868
+   },
+   {
+    "file": "media/projects/factline/08.webp",
+    "caption": "‘내 AI’ 화면 — 합성 문장 816개로 학습하고 157개로 평가한 분류 일치율 88.54%와 유형별 오류 (실제 사건 정확도는 검증 전)",
+    "kind": "screenshot",
+    "w": 1222,
+    "h": 1130
    }
   ],
   "cover": "media/projects/factline/01.webp",
-  "videos": [],
+  "videos": [
+   {
+    "url": "https://youtu.be/iFhCRo9mYQs",
+    "caption": "2차 화면 개선 시연 — 관계도, AI 대화, 정리 문서까지 이어지는 흐름"
+   }
+  ],
   "links": [
    {
     "label": "GitHub",
@@ -1843,7 +1877,8 @@
    {
     "label": "BUILD",
     "title": "만들지 않고 정리",
-    "text": "판례·진술서로 사건 문장의 구조를 분석하고, 입력을 LLM 라벨링으로 나눠 인물·사건·시간 축의 3차원 배열에 저장합니다. 포인터가 배열에서 꺼낸 데이터만으로 관계도와 타임라인을 잇고, 빈 칸은 질문으로 되묻습니다."
+    "text": "판례·진술서로 사건 문장의 구조를 분석하고, 입력을 LLM 라벨링으로 나눠 인물·사건·시간 축의 3차원 배열에 저장합니다. 포인터가 배열에서 꺼낸 데이터만으로 관계도와 타임라인을 잇고, 빈 칸은 질문으로 되묻습니다.",
+    "image": "media/projects/huss-evidence-ai/05.webp"
    },
    {
     "label": "RESULT",
@@ -1873,10 +1908,40 @@
     "kind": "document",
     "w": 1543,
     "h": 873
+   },
+   {
+    "file": "media/projects/huss-evidence-ai/05.webp",
+    "caption": "상담자 화면 — 인물 관계도와 사건 · 시간 · 행위 · 인물 행렬. 행을 누르면 그 사건의 인물과 관계만 밝아집니다 (이음로그 저장소 웹앱, 합성 데이터)",
+    "kind": "screenshot",
+    "w": 1510,
+    "h": 1150
+   },
+   {
+    "file": "media/projects/huss-evidence-ai/06.webp",
+    "caption": "상담자 화면 — 학생이 확인한 진술만 시간순으로 놓은 사건 타임라인 (이음로그 저장소 웹앱, 합성 데이터)",
+    "kind": "screenshot",
+    "w": 1510,
+    "h": 1110
    }
   ],
   "cover": "media/projects/huss-evidence-ai/01.webp",
-  "videos": [],
+  "videos": [
+   {
+    "url": "/media/projects/huss-evidence-ai/counselor.mp4",
+    "w": 1280,
+    "h": 768,
+    "poster": "media/projects/huss-evidence-ai/counselor-poster.webp",
+    "caption": "상담자 화면 시연 — 행렬에서 진술을 고르면 관계도가 그 사건만 비춥니다 (저장소 웹앱을 돌려 녹화, 합성 데이터)"
+   },
+   {
+    "url": "/media/projects/huss-evidence-ai/student.mp4",
+    "w": 540,
+    "h": 1080,
+    "poster": "media/projects/huss-evidence-ai/student-poster.webp",
+    "tall": true,
+    "caption": "학생 화면 시연 — 메모를 적으면 사건 기록 3개와 확인 질문 8개로 정리 (합성 데이터)"
+   }
+  ],
   "links": [
    {
     "label": "Notion 프로젝트 페이지",
@@ -1919,7 +1984,9 @@
    "청년 뉴턴 2026 창의적 종합설계 경진대회 · 최우수상(산업통상부장관상)",
    "2026 공학페스티벌 전북대학교 컨소시엄 창의적 종합설계 경진대회 · 금상",
    "2026 NEXT WAVE-UP 아이디어 리그 · 장려상(반려동물 주사약물 투약 관리 AIoT 솔루션)",
-   "2026 호남권 글로벌 피우다 프로젝트 · 장려상(경관급식 모니터링 IoT 장비)"
+   "2026 호남권 글로벌 피우다 프로젝트 · 장려상(경관급식 모니터링 IoT 장비)",
+   "2026 WON+PBL 챌린지 · 대상(총장상)",
+   "2026 치앙마이 글로벌 캡스톤 경진대회 · 3위"
   ],
   "metrics": [
    {
@@ -2159,6 +2226,13 @@
     "kind": "photo",
     "w": 486,
     "h": 482
+   },
+   {
+    "file": "media/projects/iot-iv-pole/21.webp",
+    "caption": "2026 WON+PBL 챌린지 본선 — 링거폴대와 모듈을 놓고 심사위원에게 설명하는 팀 (사진 원광대학교)",
+    "kind": "photo",
+    "w": 900,
+    "h": 482
    }
   ],
   "cover": "media/projects/iot-iv-pole/07.webp",
@@ -2167,6 +2241,10 @@
     "url": "/infutech/media/demo.mp4",
     "caption": "INFU RETRO 시연 — 모듈 결합 · 앱 · 유속 이상 알림 (24초)",
     "poster": "/infutech/media/demo-poster.webp"
+   },
+   {
+    "url": "https://youtu.be/V_dy8C9KmuY",
+    "caption": "수액팩 시험 영상 — 휴대폰 앱에서 수액 정보를 등록하고 잔량을 확인 (경관급식 팩을 대신해 수액으로 돌린 시험판)"
    }
   ],
   "links": [
@@ -4187,7 +4265,23 @@
    }
   ],
   "cover": "media/projects/sharemate/01.webp",
-  "videos": [],
+  "videos": [
+   {
+    "url": "/media/projects/sharemate/demo-car.mp4",
+    "w": 640,
+    "h": 460,
+    "poster": "media/projects/sharemate/demo-car-poster.webp",
+    "caption": "차량 화면 시연 — 홈에서 운행기록, 월 마감과 Excel까지 (저장소 시연 녹화, 가상 값)"
+   },
+   {
+    "url": "/media/projects/sharemate/demo-phone.mp4",
+    "w": 300,
+    "h": 666,
+    "poster": "media/projects/sharemate/demo-phone-poster.webp",
+    "tall": true,
+    "caption": "휴대폰 앱 시연 — 차량 연결, 예약 신청, 차량으로 전송 (저장소 시연 녹화, 가상 값)"
+   }
+  ],
   "links": [
    {
     "label": "GitHub",
@@ -4756,7 +4850,15 @@
    }
   ],
   "cover": "media/projects/yaw-optical-flow/01.webp",
-  "videos": [],
+  "videos": [
+   {
+    "url": "/media/projects/yaw-optical-flow/capture.mp4",
+    "w": 1280,
+    "h": 726,
+    "poster": "media/projects/yaw-optical-flow/capture-poster.webp",
+    "caption": "AirSimNH에서 직접 모은 촬영 프레임 — 움직임 여덟 가지와 기록된 회전각 (왼쪽 카메라 256 × 144를 확대, 2배속)"
+   }
+  ],
   "links": [
    {
     "label": "GitHub",

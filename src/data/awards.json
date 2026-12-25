@@ -146,6 +146,30 @@
   ]
  },
  {
+  "date": "2026-06-17",
+  "contest": "2026 WON+PBL 챌린지",
+  "grade": "대상",
+  "prize": "베스트 솔루션 · 총장상 · 피지컬 필드 · 인퓨테크 팀",
+  "issuer": "원광대학교 총장",
+  "project": "iot-iv-pole",
+  "projectAward": "2026 WON+PBL 챌린지 · 대상(총장상)",
+  "certs": [],
+  "photo": "media/projects/iot-iv-pole/21.webp",
+  "orgs": [
+   "wku"
+  ]
+ },
+ {
+  "date": "2026-02",
+  "contest": "치앙마이 글로벌 캡스톤 경진대회",
+  "grade": "3위",
+  "prize": "태국 치앙마이대학교 · 대학부 캡스톤 우수팀 참가",
+  "project": "iot-iv-pole",
+  "projectAward": "2026 치앙마이 글로벌 캡스톤 경진대회 · 3위",
+  "certs": [],
+  "photo": "media/projects/iot-iv-pole/02.webp"
+ },
+ {
   "date": "2025-11-27",
   "contest": "WON+UP 캡스톤디자인 경진대회",
   "grade": "대상",
