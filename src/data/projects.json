@@ -1878,7 +1878,7 @@
     "label": "BUILD",
     "title": "만들지 않고 정리",
     "text": "판례·진술서로 사건 문장의 구조를 분석하고, 입력을 LLM 라벨링으로 나눠 인물·사건·시간 축의 3차원 배열에 저장합니다. 포인터가 배열에서 꺼낸 데이터만으로 관계도와 타임라인을 잇고, 빈 칸은 질문으로 되묻습니다.",
-    "image": "media/projects/huss-evidence-ai/05.webp"
+    "image": "media/projects/huss-evidence-ai/07.webp"
    },
    {
     "label": "RESULT",
@@ -1910,14 +1910,14 @@
     "h": 873
    },
    {
-    "file": "media/projects/huss-evidence-ai/05.webp",
+    "file": "media/projects/huss-evidence-ai/07.webp",
     "caption": "상담자 화면 — 인물 관계도와 사건 · 시간 · 행위 · 인물 행렬. 행을 누르면 그 사건의 인물과 관계만 밝아집니다 (이음로그 저장소 웹앱, 합성 데이터)",
     "kind": "screenshot",
     "w": 1510,
     "h": 1150
    },
    {
-    "file": "media/projects/huss-evidence-ai/06.webp",
+    "file": "media/projects/huss-evidence-ai/08.webp",
     "caption": "상담자 화면 — 학생이 확인한 진술만 시간순으로 놓은 사건 타임라인 (이음로그 저장소 웹앱, 합성 데이터)",
     "kind": "screenshot",
     "w": 1510,
@@ -1927,10 +1927,10 @@
   "cover": "media/projects/huss-evidence-ai/01.webp",
   "videos": [
    {
-    "url": "/media/projects/huss-evidence-ai/counselor.mp4",
+    "url": "/media/projects/huss-evidence-ai/counselor-kst.mp4",
     "w": 1280,
     "h": 768,
-    "poster": "media/projects/huss-evidence-ai/counselor-poster.webp",
+    "poster": "media/projects/huss-evidence-ai/counselor-kst-poster.webp",
     "caption": "상담자 화면 시연 — 행렬에서 진술을 고르면 관계도가 그 사건만 비춥니다 (저장소 웹앱을 돌려 녹화, 합성 데이터)"
    },
    {
@@ -4596,10 +4596,25 @@
     "kind": "diagram",
     "w": 1600,
     "h": 900
+   },
+   {
+    "file": "media/projects/airsim-drone-lab/06.webp",
+    "caption": "세 번째 지점으로 가는 중 — 정책이 보는 화면, 위에서 본 비행 경로, 정책이 낸 명령은 비행 기록 그대로 (2026.12 다시 실행)",
+    "kind": "screenshot",
+    "w": 1280,
+    "h": 720
    }
   ],
-  "cover": "media/projects/airsim-drone-lab/01.webp",
-  "videos": [],
+  "cover": "media/projects/airsim-drone-lab/06.webp",
+  "videos": [
+   {
+    "url": "/media/projects/airsim-drone-lab/patrol.mp4",
+    "w": 1280,
+    "h": 720,
+    "poster": "media/projects/airsim-drone-lab/patrol-poster.webp",
+    "caption": "학습한 정책이 한 번의 비행으로 세 지점을 차례로 들릅니다. 마지막 지점 0.76 m 앞에서 도착으로 기록됐고 충돌은 없었습니다. 데이터 수집과 학습부터 저장소 코드로 AirSimNH에서 다시 돌려 녹화 (2026.12). 본문의 수치는 처음 실험의 기록입니다"
+   }
+  ],
   "links": [
    {
     "label": "GitHub",
