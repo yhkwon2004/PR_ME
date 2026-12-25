@@ -2119,6 +2119,9 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
   .pg-detail .d-videos[data-n] > :is(.d-h, .vid-alt) {
     grid-column: 1 / -1;
   }
+  .pg-detail .d-videos[data-n] > .d-h {
+    margin-bottom: -12px; /* 줄 간격 34px와 합쳐 다른 구획과 같은 22px */
+  }
   .pg-detail .d-videos[data-n] > .vid {
     width: 100%;
     margin: 0;
@@ -2133,9 +2136,16 @@ body.page-open > :not(#page, #curtain, #lightbox, .pg-flash, .to-top) *::after {
     align-items: center;
   }
   .pg-detail .d-videos[data-mix] > .vid.is-tall video {
-    width: 100%;
+    width: min(100%, 35vh); /* 300:666이면 높이 78vh, 1:2면 70vh — 한 화면을 넘지 않게 */
     height: auto;
     border-radius: 22px;
+  }
+}
+/* 가로로 눕힌 휴대폰: 영상 한 편이 위 막대 아래 한 화면에 들어오게 (비율은 그대로, 폭만 줄인다) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .vid:not(.is-tall, .is-short) :is(video, .yt, .yt-frame) {
+    width: min(100%, calc((100vh - 84px) * var(--ar, 16 / 9)));
+    margin-inline: auto;
   }
 }
 .vid-alt {

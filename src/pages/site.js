@@ -294,7 +294,7 @@ function awardTile(a) {
   const p = a.project;
   return `<li class="aw-cell" data-g="${TIER_KEY[a.tier]}"${p ? ' data-p' : ''}>
     <article class="aw-card" data-tier="${TIER_KEY[a.tier]}">
-      ${a.certs.length || a.photo ? `<button type="button" class="aw-sheet" data-cert="${a.at}" data-n="${a.certs.length || 1}" aria-label="${esc(a.contest)} ${a.certs.length ? '상장' : '시상 사진'} 크게 보기">${certSheet(a, { sizes: '(max-width: 599px) 44vw, 240px' })}<span class="card-glare" aria-hidden="true"></span></button>` : `<div class="aw-sheet">${certSheet(a)}</div>`}
+      ${a.certs.length || a.photo ? `<button type="button" class="aw-sheet" data-cert="${a.at}" data-n="${a.certs.length || 1}" aria-label="${esc(a.contest)} ${a.certs.length ? '상장' : '사진'} 크게 보기">${certSheet(a, { sizes: '(max-width: 599px) 44vw, 240px' })}<span class="card-glare" aria-hidden="true"></span></button>` : `<div class="aw-sheet">${certSheet(a)}</div>`}
       <div class="aw-info">
         <p class="aw-top"><span class="aw-grade">${LAUREL}${esc(a.grade)}</span><time datetime="${esc(a.date)}">${esc(a.date.replace(/-/g, '.'))}</time></p>
         <h3 class="aw-contest">${hy(esc(a.contest))}</h3>
@@ -1133,7 +1133,7 @@ function detailPage(p) {
                 return `<figure class="vid${short ? ' is-short' : ''}"><button type="button" class="yt" data-yt="${yt}" aria-label="${esc(v.caption || '영상')} 재생"><img src="https://i.ytimg.com/vi/${yt}/maxresdefault.jpg" srcset="https://i.ytimg.com/vi/${yt}/hqdefault.jpg 480w, https://i.ytimg.com/vi/${yt}/maxresdefault.jpg 1280w" sizes="${short ? '(max-width: 820px) 100vw, 420px' : '(max-width: 1240px) 92vw, 1114px'}" alt="" loading="lazy" /><span class="yt-play" aria-hidden="true">▶</span></button><figcaption>${esc(v.caption)}</figcaption></figure>`;
               }
               const poster = v.poster || p.cover?.src;
-              return `<figure class="vid${v.tall ? ' is-tall' : v.wide ? ' is-wide' : ''}"><video src="${esc(v.url)}"${v.w && v.h ? ` style="aspect-ratio:${v.w}/${v.h}"` : ''} ${poster ? `poster="${esc(poster)}"` : ''} controls muted playsinline preload="none"></video><figcaption>${esc(v.caption)}</figcaption></figure>`;
+              return `<figure class="vid${v.tall ? ' is-tall' : v.wide ? ' is-wide' : ''}"><video src="${esc(v.url)}"${v.w && v.h ? ` style="--ar:${(v.w / v.h).toFixed(3)};aspect-ratio:${v.w}/${v.h}"` : ''} ${poster ? `poster="${esc(poster)}"` : ''} controls muted playsinline preload="none"></video><figcaption>${esc(v.caption)}</figcaption></figure>`;
             })
             .join('')}${alts
             .map((v) => `<p class="vid-alt"><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.caption.replace(/\s*\(같은 영상\)/, ''))} <span>같은 영상</span> <i aria-hidden="true">↗</i></a></p>`)
@@ -1152,7 +1152,7 @@ function detailPage(p) {
               (a) => `<li class="aw-item" data-tier="${TIER_KEY[a.tier]}">
                 ${
                   a.certs.length || a.photo
-                    ? `<button type="button" class="aw-sheet" data-cert="${a.at}" aria-label="${esc(a.contest)} ${a.certs.length ? '상장' : '시상 사진'} 크게 보기">${
+                    ? `<button type="button" class="aw-sheet" data-cert="${a.at}" aria-label="${esc(a.contest)} ${a.certs.length ? '상장' : '사진'} 크게 보기">${
                         // 시상 사진이 이미 위의 대표 사진이면 월계관 표지로 — 같은 사진을 두 번 크게 보이지 않게
                         !a.certs.length && a.photo.file === coverFile ? certSheet({ ...a, photo: null }) : certSheet(a, { sizes: '(max-width: 599px) 44vw, 240px' })
                       }</button>`
